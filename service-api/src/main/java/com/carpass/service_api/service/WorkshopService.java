@@ -1,5 +1,8 @@
 package com.carpass.service_api.service;
 
+import java.time.Instant;
+
+import com.carpass.service_api.domain.enums.WorkshopStatus;
 import com.carpass.service_api.domain.model.User;
 import com.carpass.service_api.domain.model.WorkshopMember;
 import com.carpass.service_api.web.dto.workshop.CreateWorkshopRequest;
@@ -25,6 +28,9 @@ public interface WorkshopService {
 	 * @return o vinculo de OWNER recem-criado
 	 */
 	WorkshopMember createFor(User owner, CreateWorkshopRequest request);
+
+	WorkshopMember createFor(User owner, CreateWorkshopRequest request, String requestedSlug, WorkshopStatus status,
+			Instant trialEndsAt);
 
 	/**
 	 * Cria a oficina de quem ja esta autenticado.

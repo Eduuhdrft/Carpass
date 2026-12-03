@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.carpass.service_api.config.SecurityProperties;
+import com.carpass.service_api.exception.ForbiddenOperationException;
 import com.carpass.service_api.service.AuthService;
 import com.carpass.service_api.web.dto.auth.ForgotPasswordRequest;
 import com.carpass.service_api.web.dto.auth.LoginRequest;
@@ -36,9 +38,11 @@ import jakarta.validation.Valid;
 public class AuthController {
 
 	private final AuthService authService;
+	private final SecurityProperties securityProperties;
 
-	public AuthController(AuthService authService) {
+	public AuthController(AuthService authService, SecurityProperties securityProperties) {
 		this.authService = authService;
+		this.securityProperties = securityProperties;
 	}
 
 	/** Autentica e devolve o token de acesso. */
@@ -70,6 +74,10 @@ public class AuthController {
 	/** Cadastro inicial da oficina junto com o usuario proprietario. */
 	@PostMapping("/register")
 	public ResponseEntity<UserResponse> register(@RequestBody @Valid RegisterWorkshopRequest request) {
+		if (!securityProperties.isPublicRegistrationEnabled()) {
+			throw new ForbiddenOperationException(
+					"Cadastro publico desabilitado. Solicite o acesso da sua oficina ao administrador.");
+		}
 		UserResponse user = authService.registerWorkshop(request);
 		return ResponseEntity.created(URI.create("/api/v1/me")).body(user);
 	}

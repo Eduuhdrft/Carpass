@@ -1,8 +1,14 @@
 package com.carpass.service_api.domain.model;
 
+import java.time.Instant;
+
+import com.carpass.service_api.domain.enums.WorkshopStatus;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -17,6 +23,9 @@ public class Workshop extends BaseEntity {
 
 	@Column(name = "trade_name", nullable = false, length = 150)
 	private String tradeName;
+
+	@Column(name = "slug", nullable = false, unique = true, length = 80)
+	private String slug;
 
 	@Column(name = "corporate_name", length = 150)
 	private String corporateName;
@@ -34,12 +43,10 @@ public class Workshop extends BaseEntity {
 	 * A logo da oficina.
 	 *
 	 * <p>
-	 * Apesar do nome, guarda a imagem em si -- uma <em>data URI</em> em base64
-	 * (por exemplo {@code data:image/png;base64,...}) -- e nao um link para um
-	 * arquivo hospedado em outro lugar. Nao ha servico de arquivos nesta
-	 * aplicacao; guardar a imagem direto na coluna evita depender de um.
-	 * {@code null} significa que a oficina nao cadastrou logo, e as folhas
-	 * impressas caem para o nome fantasia como identificacao.
+	 * Pode guardar uma <em>data URI</em> em base64 (legado) ou uma URL publica
+	 * hospedada no Cloudflare R2. {@code null} significa que a oficina nao
+	 * cadastrou logo, e as folhas impressas caem para o nome fantasia como
+	 * identificacao.
 	 * </p>
 	 */
 	@Column(name = "logo_url", columnDefinition = "text")
@@ -50,6 +57,13 @@ public class Workshop extends BaseEntity {
 
 	@Column(name = "active", nullable = false)
 	private boolean active;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "status", nullable = false, length = 20)
+	private WorkshopStatus status = WorkshopStatus.ACTIVE;
+
+	@Column(name = "trial_ends_at")
+	private Instant trialEndsAt;
 
 	/**
 	 * Se o gerente enxerga o financeiro desta oficina.
@@ -94,6 +108,35 @@ public class Workshop extends BaseEntity {
 
 	public Workshop() {
 		// construtor sem argumentos exigido pelo JPA
+	}
+
+	@jakarta.persistence.PrePersist
+	void ensureDefaults() {
+		if (status == null) {
+			status = WorkshopStatus.ACTIVE;
+		}
+		if (slug == null || slug.isBlank()) {
+			String base = tradeName == null ? "oficina"
+					: tradeName.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-")
+							.replaceAll("^-+|-+$", "");
+			if (base.isEmpty()) {
+				base = "oficina";
+			}
+			if (base.length() > 60) {
+				base = base.substring(0, 60);
+			}
+			slug = base + "-" + java.util.UUID.randomUUID().toString().substring(0, 6);
+		}
+	}
+
+	public boolean isAccessible() {
+		if (!active || status == WorkshopStatus.SUSPENDED) {
+			return false;
+		}
+		if (status == WorkshopStatus.TRIAL && trialEndsAt != null) {
+			return Instant.now().isBefore(trialEndsAt);
+		}
+		return true;
 	}
 
 	public String getTradeName() {
@@ -182,6 +225,30 @@ public class Workshop extends BaseEntity {
 
 	public void setOwner(User owner) {
 		this.owner = owner;
+	}
+
+	public String getSlug() {
+		return slug;
+	}
+
+	public void setSlug(String slug) {
+		this.slug = slug;
+	}
+
+	public WorkshopStatus getStatus() {
+		return status;
+	}
+
+	public void setStatus(WorkshopStatus status) {
+		this.status = status;
+	}
+
+	public Instant getTrialEndsAt() {
+		return trialEndsAt;
+	}
+
+	public void setTrialEndsAt(Instant trialEndsAt) {
+		this.trialEndsAt = trialEndsAt;
 	}
 
 }

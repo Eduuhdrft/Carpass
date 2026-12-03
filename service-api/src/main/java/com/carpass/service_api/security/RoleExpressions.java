@@ -40,6 +40,9 @@ public final class RoleExpressions {
 	 */
 	public static final String ANY_ACCOUNT = "isAuthenticated()";
 
+	/** Administrador global da plataforma SaaS (onboarding e gestao de oficinas). */
+	public static final String PLATFORM_ADMIN = "principal instanceof T(com.carpass.service_api.security.AuthenticatedUser) and principal.platformAdmin";
+
 	private RoleExpressions() {
 		// classe utilitaria
 	}

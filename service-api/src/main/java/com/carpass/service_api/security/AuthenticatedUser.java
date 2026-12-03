@@ -83,6 +83,10 @@ public class AuthenticatedUser implements UserDetails {
 		return workshopId;
 	}
 
+	public boolean isPlatformAdmin() {
+		return user.isPlatformAdmin();
+	}
+
 	public WorkshopMember getMembership() {
 		return membership;
 	}

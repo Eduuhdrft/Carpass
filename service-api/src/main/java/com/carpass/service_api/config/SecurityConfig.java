@@ -89,6 +89,7 @@ public class SecurityConfig {
 						// horas e de uso unico. Nenhum id interno entra na URL, e a
 						// resposta traz so o que o cliente precisa para decidir.
 						.requestMatchers("/api/v1/public/quotes/**").permitAll()
+						.requestMatchers(HttpMethod.GET, "/api/v1/public/workshops/**").permitAll()
 						// O encaminhamento interno para /error nunca deve virar 401: isso
 						// trocaria a causa real do erro por uma mensagem de sessao expirada.
 						.requestMatchers("/error").permitAll()

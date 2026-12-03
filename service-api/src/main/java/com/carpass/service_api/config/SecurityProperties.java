@@ -45,6 +45,9 @@ public class SecurityProperties {
 	/** URL base do frontend, usada para montar o link de redefinicao de senha. */
 	private String frontendBaseUrl = "http://localhost:4200";
 
+	/** Controla se POST /api/v1/auth/register aceita novos cadastros publicos. */
+	private boolean publicRegistrationEnabled = false;
+
 	@PostConstruct
 	void validate() {
 		if (jwtSecret == null || jwtSecret.isBlank() || jwtSecret.startsWith(INSECURE_PLACEHOLDER)
@@ -117,5 +120,13 @@ public class SecurityProperties {
 
 	public void setFrontendBaseUrl(String frontendBaseUrl) {
 		this.frontendBaseUrl = frontendBaseUrl;
+	}
+
+	public boolean isPublicRegistrationEnabled() {
+		return publicRegistrationEnabled;
+	}
+
+	public void setPublicRegistrationEnabled(boolean publicRegistrationEnabled) {
+		this.publicRegistrationEnabled = publicRegistrationEnabled;
 	}
 }

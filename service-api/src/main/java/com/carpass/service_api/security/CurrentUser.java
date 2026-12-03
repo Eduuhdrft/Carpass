@@ -61,10 +61,15 @@ public class CurrentUser {
 	 *                                     administrador da plataforma
 	 */
 	public UUID requireWorkshopId() {
-		UUID workshopId = require().getWorkshopId();
+		AuthenticatedUser principal = require();
+		UUID workshopId = principal.getWorkshopId();
 		if (workshopId == null) {
 			throw new ForbiddenOperationException(
 					"Voce nao esta vinculado a nenhuma oficina. Crie a sua oficina para comecar.");
+		}
+		if (principal.getMembership() != null && !principal.getMembership().getWorkshop().isAccessible()) {
+			throw new ForbiddenOperationException(
+					"Esta oficina esta suspensa ou com o periodo de teste expirado.");
 		}
 		return workshopId;
 	}
