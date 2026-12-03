@@ -104,7 +104,9 @@ public class AuthServiceImpl implements AuthService {
 		AuthenticatedUser principal = (AuthenticatedUser) authentication.getPrincipal();
 		User user = principal.getUser();
 
-		List<WorkshopMember> vinculos = memberRepository.findActiveByUser(user.getId());
+		List<WorkshopMember> vinculos = memberRepository.findActiveByUser(user.getId()).stream()
+				.filter(m -> m.getWorkshop().isAccessible())
+				.toList();
 		// Um vinculo so entra direto. Com dois, escolher por conta propria seria
 		// jogar a pessoa numa oficina que ela talvez nao quisesse abrir agora.
 		WorkshopMember escolhido = vinculos.size() == 1 ? vinculos.get(0) : null;
@@ -128,9 +130,17 @@ public class AuthServiceImpl implements AuthService {
 				.findByUserIdAndWorkshopIdAndActiveTrue(user.getId(), workshopId)
 				.orElseThrow(() -> ResourceNotFoundException.of("Oficina"));
 
+		if (!escolhido.getWorkshop().isAccessible()) {
+			throw new com.carpass.service_api.exception.ForbiddenOperationException(
+					"Esta oficina esta suspensa ou com o periodo de teste expirado.");
+		}
+
 		log.info("Oficina da sessao trocada: usuario={} oficina={}", user.getId(), workshopId);
 
-		return buildSession(user, escolhido, memberRepository.findActiveByUser(user.getId()));
+		List<WorkshopMember> disponiveis = memberRepository.findActiveByUser(user.getId()).stream()
+				.filter(m -> m.getWorkshop().isAccessible())
+				.toList();
+		return buildSession(user, escolhido, disponiveis);
 	}
 
 	@Override

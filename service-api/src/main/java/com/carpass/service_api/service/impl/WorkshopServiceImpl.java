@@ -1,6 +1,9 @@
 package com.carpass.service_api.service.impl;
 
+import java.text.Normalizer;
+import java.time.Instant;
 import java.util.Base64;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -10,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.carpass.service_api.domain.enums.Role;
+import com.carpass.service_api.domain.enums.WorkshopStatus;
 import com.carpass.service_api.domain.model.User;
 import com.carpass.service_api.domain.model.Workshop;
 import com.carpass.service_api.domain.model.WorkshopMember;
@@ -91,19 +95,30 @@ public class WorkshopServiceImpl implements WorkshopService {
 	@Override
 	@Transactional
 	public WorkshopMember createFor(User owner, CreateWorkshopRequest request) {
+		return createFor(owner, request, null, WorkshopStatus.ACTIVE, null);
+	}
+
+	@Transactional
+	public WorkshopMember createFor(User owner, CreateWorkshopRequest request, String requestedSlug,
+			WorkshopStatus status, java.time.Instant trialEndsAt) {
 		String cnpj = onlyDigits(request.cnpj());
 		if (workshopRepository.existsByCnpj(cnpj)) {
 			throw new ConflictException("Ja existe uma oficina cadastrada com este CNPJ.");
 		}
 
+		String slug = resolveUniqueSlug(requestedSlug, request.tradeName());
+
 		Workshop workshop = new Workshop();
 		workshop.setTradeName(request.tradeName().trim());
+		workshop.setSlug(slug);
 		workshop.setCorporateName(request.corporateName() == null ? null : request.corporateName().trim());
 		workshop.setCnpj(cnpj);
 		workshop.setPhone(request.workshopPhone());
 		workshop.setEmail(request.workshopEmail() == null ? null
 				: request.workshopEmail().trim().toLowerCase());
-		workshop.setActive(true);
+		workshop.setActive(status != WorkshopStatus.SUSPENDED);
+		workshop.setStatus(status == null ? WorkshopStatus.ACTIVE : status);
+		workshop.setTrialEndsAt(trialEndsAt);
 		workshop.setOwner(owner);
 		if (request.address() != null) {
 			workshop.setAddress(request.address().toAddress());
@@ -124,7 +139,7 @@ public class WorkshopServiceImpl implements WorkshopService {
 		partTypeService.seedDefaults(workshop);
 		expenseService.seedDefaultCategories(workshop);
 
-		log.info("Oficina criada: oficina={} proprietario={}", workshop.getId(), owner.getId());
+		log.info("Oficina criada: oficina={} slug={} proprietario={}", workshop.getId(), slug, owner.getId());
 		return membership;
 	}
 
@@ -153,7 +168,12 @@ public class WorkshopServiceImpl implements WorkshopService {
 		workshop.setCorporateName(request.corporateName() == null ? null : request.corporateName().trim());
 		workshop.setPhone(request.phone());
 		workshop.setEmail(request.email() == null ? null : request.email().trim().toLowerCase());
-		workshop.setLogoUrl(normalizeLogo(request.logoUrl()));
+		if (request.logoUrl() != null && request.logoUrl().equals(workshop.getLogoUrl())
+				&& workshop.getLogoUrl().startsWith("https://")) {
+			// Logo hospedada no R2 mantida sem alteracao durante edicao cadastral.
+		} else {
+			workshop.setLogoUrl(normalizeLogo(request.logoUrl()));
+		}
 		workshop.setAddress(request.address() == null ? null : request.address().toAddress());
 		// Nulo desliga o encerramento automatico; o valor ja veio validado entre
 		// 1 e 720 horas pelo DTO, e o CHECK da tabela cobre qualquer outro caminho.
@@ -223,6 +243,45 @@ public class WorkshopServiceImpl implements WorkshopService {
 		}
 
 		return matcher.group();
+	}
+
+	private String resolveUniqueSlug(String requestedSlug, String tradeName) {
+		if (requestedSlug != null && !requestedSlug.isBlank()) {
+			String normalized = slugify(requestedSlug);
+			if (normalized.isEmpty()) {
+				throw new BusinessException("Slug invalido.");
+			}
+			if (workshopRepository.existsBySlug(normalized)) {
+				throw new ConflictException("Ja existe uma oficina com este slug.");
+			}
+			return normalized;
+		}
+
+		String base = slugify(tradeName);
+		if (base.isEmpty()) {
+			base = "oficina";
+		}
+		if (base.length() > 70) {
+			base = base.substring(0, 70);
+		}
+		String candidate = base;
+		int suffix = 2;
+		while (workshopRepository.existsBySlug(candidate)) {
+			candidate = base + "-" + suffix++;
+		}
+		return candidate;
+	}
+
+	public static String slugify(String input) {
+		if (input == null) {
+			return "";
+		}
+		String decomposed = Normalizer.normalize(input, Normalizer.Form.NFD)
+				.replaceAll("\\p{InCombiningDiacriticalMarks}+", "");
+		String slug = decomposed.toLowerCase(Locale.ROOT)
+				.replaceAll("[^a-z0-9]+", "-")
+				.replaceAll("^-+|-+$", "");
+		return slug.length() > 80 ? slug.substring(0, 80).replaceAll("-+$", "") : slug;
 	}
 
 	private Workshop loadCurrent() {

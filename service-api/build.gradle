@@ -36,6 +36,10 @@ dependencies {
 	// Unica biblioteca de JWT do projeto. O jjwt foi removido por estar sem uso.
 	implementation 'com.auth0:java-jwt:4.4.0'
 
+	// Cloudflare R2 (API compativel com S3) para presigned URLs de upload direto.
+	implementation platform('software.amazon.awssdk:bom:2.29.51')
+	implementation 'software.amazon.awssdk:s3'
+
 	runtimeOnly 'org.postgresql:postgresql'
 
 	developmentOnly 'org.springframework.boot:spring-boot-devtools'
