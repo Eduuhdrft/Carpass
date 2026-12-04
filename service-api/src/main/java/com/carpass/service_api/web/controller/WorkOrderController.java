@@ -185,6 +185,16 @@ public class WorkOrderController {
 		return ResponseEntity.ok(workOrderService.resendQuote(id, request == null ? null : request.email()));
 	}
 
+	/** Gera token unico de aprovacao para envio direto pelo WhatsApp. */
+	@PostMapping("/{id}/quote/whatsapp")
+	@PreAuthorize(RoleExpressions.FRONT_DESK)
+	public ResponseEntity<com.carpass.service_api.web.dto.workorder.QuoteWhatsappResponse> whatsappQuoteLink(
+			@PathVariable UUID id,
+			@RequestBody(required = false) @Valid com.carpass.service_api.web.dto.workorder.QuoteWhatsappRequest request) {
+		return ResponseEntity.ok(
+				workOrderService.generateWhatsappQuoteLink(id, request == null ? null : request.phone()));
+	}
+
 	/**
 	 * Registra a aprovacao do cliente.
 	 *

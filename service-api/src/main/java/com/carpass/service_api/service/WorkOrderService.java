@@ -77,6 +77,9 @@ public interface WorkOrderService {
 	/** Emite um novo link e reenvia a proposta, derrubando o link anterior. */
 	WorkOrderResponse resendQuote(UUID id, String email);
 
+	/** Emite link unico de aprovacao para envio direto via WhatsApp. */
+	com.carpass.service_api.web.dto.workorder.QuoteWhatsappResponse generateWhatsappQuoteLink(UUID id, String phone);
+
 	/** Orcamento como o cliente ve, a partir do token do link. */
 	PublicQuoteResponse findQuoteByToken(String token);
 

@@ -451,6 +451,35 @@ public class WorkOrderServiceImpl implements WorkOrderService {
 		return respond(order);
 	}
 
+	@Override
+	@Transactional
+	public com.carpass.service_api.web.dto.workorder.QuoteWhatsappResponse generateWhatsappQuoteLink(UUID id,
+			String phone) {
+		WorkOrder order = loadDetailed(id);
+		requireNotFinal(order);
+
+		if (order.getItems().isEmpty()) {
+			throw new BusinessException("Adicione ao menos um servico ou peca antes de enviar o orcamento.");
+		}
+
+		order.setQuoteStatus(QuoteStatus.PENDING);
+		order.setQuoteRejectionReason(null);
+		if (order.getStatus() != WorkOrderStatus.WAITING_APPROVAL) {
+			applyTransition(order, WorkOrderStatus.WAITING_APPROVAL, "Orcamento gerado para envio via WhatsApp");
+		} else {
+			recordHistory(order, order.getStatus(), order.getStatus(), "Novo link de orcamento gerado para WhatsApp");
+		}
+		workOrderRepository.save(order);
+
+		String destino = firstFilled(phone, order.getCustomer().getPhone());
+		String tokenTarget = destino != null ? destino : "whatsapp";
+		String rawToken = quoteTokenIssuer.issue(order, tokenTarget);
+
+		log.info("Link WhatsApp de orcamento gerado: os={}", id);
+		return new com.carpass.service_api.web.dto.workorder.QuoteWhatsappResponse(
+				rawToken, quoteTokenIssuer.getValidityHours(), respond(order));
+	}
+
 	/**
 	 * Emite o link e dispara o e-mail com a proposta.
 	 *
