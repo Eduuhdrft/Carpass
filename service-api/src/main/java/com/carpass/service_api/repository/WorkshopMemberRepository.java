@@ -31,7 +31,15 @@ public interface WorkshopMemberRepository extends JpaRepository<WorkshopMember, 
 	 * ele nao autentica ninguem.
 	 * </p>
 	 */
-	Optional<WorkshopMember> findByUserIdAndWorkshopIdAndActiveTrue(UUID userId, UUID workshopId);
+	@Query("""
+			select m from WorkshopMember m
+			join fetch m.workshop
+			where m.user.id = :userId
+			  and m.workshop.id = :workshopId
+			  and m.active = true
+			""")
+	Optional<WorkshopMember> findByUserIdAndWorkshopIdAndActiveTrue(
+			@Param("userId") UUID userId, @Param("workshopId") UUID workshopId);
 
 	/** Inclui o desativado: recontratar reativa a linha existente. */
 	Optional<WorkshopMember> findByUserIdAndWorkshopId(UUID userId, UUID workshopId);
