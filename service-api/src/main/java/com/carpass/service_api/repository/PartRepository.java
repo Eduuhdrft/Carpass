@@ -24,6 +24,9 @@ public interface PartRepository extends JpaRepository<Part, UUID>, JpaSpecificat
 	@EntityGraph(attributePaths = { "partType" })
 	Optional<Part> findByIdAndWorkshopId(UUID id, UUID workshopId);
 
+	@EntityGraph(attributePaths = { "partType" })
+	Optional<Part> findByWorkshopIdAndCodeIgnoreCase(UUID workshopId, String code);
+
 	boolean existsByWorkshopIdAndCodeIgnoreCase(UUID workshopId, String code);
 
 	boolean existsByWorkshopIdAndCodeIgnoreCaseAndIdNot(UUID workshopId, String code, UUID id);

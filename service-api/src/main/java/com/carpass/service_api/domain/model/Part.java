@@ -63,6 +63,9 @@ public class Part extends BaseEntity {
 	@Column(name = "active", nullable = false)
 	private boolean active;
 
+	@Column(name = "image_url", columnDefinition = "TEXT")
+	private String imageUrl;
+
 	public Part() {
 		// construtor sem argumentos exigido pelo JPA
 	}
@@ -145,6 +148,14 @@ public class Part extends BaseEntity {
 
 	public void setActive(boolean active) {
 		this.active = active;
+	}
+
+	public String getImageUrl() {
+		return imageUrl;
+	}
+
+	public void setImageUrl(String imageUrl) {
+		this.imageUrl = imageUrl;
 	}
 
 	/** Indica se o estoque atual esta igual ou abaixo do minimo configurado. */

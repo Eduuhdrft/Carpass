@@ -34,6 +34,8 @@ public interface PartService {
 
 	PartResponse findById(UUID id);
 
+	PartResponse findByCode(String code);
+
 	PartResponse create(PartRequest request);
 
 	PartResponse update(UUID id, PartRequest request);

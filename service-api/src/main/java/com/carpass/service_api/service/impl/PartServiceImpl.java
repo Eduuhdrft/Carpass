@@ -1,7 +1,10 @@
 package com.carpass.service_api.service.impl;
 
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.carpass.service_api.domain.enums.StockMovementType;
 import com.carpass.service_api.domain.model.Part;
 import com.carpass.service_api.domain.model.PartType;
+import com.carpass.service_api.exception.BusinessException;
 import com.carpass.service_api.exception.ConflictException;
 import com.carpass.service_api.exception.ResourceNotFoundException;
 import com.carpass.service_api.repository.PartRepository;
@@ -45,6 +49,9 @@ import com.carpass.service_api.web.dto.part.StockMovementResponse;
 public class PartServiceImpl implements PartService {
 
 	private static final Logger log = LoggerFactory.getLogger(PartServiceImpl.class);
+	private static final int MAX_IMAGE_BYTES = 450 * 1024;
+	private static final Pattern PHOTO_DATA_URI = Pattern
+			.compile("^data:image/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/]+=*)$");
 
 	private final PartRepository partRepository;
 	private final PartTypeRepository partTypeRepository;
@@ -100,6 +107,18 @@ public class PartServiceImpl implements PartService {
 	@Transactional(readOnly = true)
 	public PartResponse findById(UUID id) {
 		return PartResponse.from(load(id));
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public PartResponse findByCode(String code) {
+		String normalized = blankToNull(code);
+		if (normalized == null) {
+			throw new BusinessException("Informe o codigo da peca.");
+		}
+		Part part = partRepository.findByWorkshopIdAndCodeIgnoreCase(currentUser.requireWorkshopId(), normalized)
+				.orElseThrow(() -> ResourceNotFoundException.of("Peca"));
+		return PartResponse.from(part);
 	}
 
 	@Override
@@ -188,6 +207,26 @@ public class PartServiceImpl implements PartService {
 		part.setCostPrice(request.costPrice());
 		part.setSalePrice(request.salePrice());
 		part.setMinimumStock(request.minimumStock());
+		part.setImageUrl(normalizeImageUrl(request.imageUrl()));
+	}
+
+	private String normalizeImageUrl(String raw) {
+		String trimmed = blankToNull(raw);
+		if (trimmed == null) {
+			return null;
+		}
+		if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+			return trimmed;
+		}
+		Matcher matcher = PHOTO_DATA_URI.matcher(trimmed);
+		if (!matcher.matches()) {
+			throw new BusinessException("Formato de imagem invalido. Envie PNG, JPG ou WebP.");
+		}
+		byte[] decoded = Base64.getDecoder().decode(matcher.group(2));
+		if (decoded.length > MAX_IMAGE_BYTES) {
+			throw new BusinessException("A imagem da peca deve ter no maximo 450 KB.");
+		}
+		return trimmed;
 	}
 
 	private Part load(UUID id) {

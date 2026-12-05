@@ -81,6 +81,11 @@ public class PartController {
 		return ResponseEntity.ok(partService.findManufacturers(typeId));
 	}
 
+	@GetMapping("/by-code")
+	public ResponseEntity<PartResponse> findByCode(@RequestParam String code) {
+		return ResponseEntity.ok(partService.findByCode(code));
+	}
+
 	@GetMapping("/{id}")
 	public ResponseEntity<PartResponse> findById(@PathVariable UUID id) {
 		return ResponseEntity.ok(partService.findById(id));
