@@ -1,22 +1,27 @@
 package com.carpass.service_api.service.impl;
 
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.carpass.service_api.domain.model.Customer;
 import com.carpass.service_api.domain.model.Vehicle;
+import com.carpass.service_api.domain.model.VehiclePhoto;
 import com.carpass.service_api.domain.model.Workshop;
 import com.carpass.service_api.exception.BusinessException;
 import com.carpass.service_api.exception.ConflictException;
 import com.carpass.service_api.exception.ResourceNotFoundException;
 import com.carpass.service_api.repository.CustomerRepository;
+import com.carpass.service_api.repository.VehiclePhotoRepository;
 import com.carpass.service_api.repository.VehicleRepository;
 import com.carpass.service_api.repository.WorkshopRepository;
 import com.carpass.service_api.security.CurrentUser;
@@ -44,13 +49,15 @@ public class VehicleServiceImpl implements VehicleService {
 	private static final int MIN_VEHICLE_YEAR = 1900;
 
 	private final VehicleRepository vehicleRepository;
+	private final VehiclePhotoRepository vehiclePhotoRepository;
 	private final CustomerRepository customerRepository;
 	private final WorkshopRepository workshopRepository;
 	private final CurrentUser currentUser;
 
-	public VehicleServiceImpl(VehicleRepository vehicleRepository, CustomerRepository customerRepository,
-			WorkshopRepository workshopRepository, CurrentUser currentUser) {
+	public VehicleServiceImpl(VehicleRepository vehicleRepository, VehiclePhotoRepository vehiclePhotoRepository,
+			CustomerRepository customerRepository, WorkshopRepository workshopRepository, CurrentUser currentUser) {
 		this.vehicleRepository = vehicleRepository;
+		this.vehiclePhotoRepository = vehiclePhotoRepository;
 		this.customerRepository = customerRepository;
 		this.workshopRepository = workshopRepository;
 		this.currentUser = currentUser;
@@ -59,8 +66,10 @@ public class VehicleServiceImpl implements VehicleService {
 	@Override
 	@Transactional(readOnly = true)
 	public PageResponse<VehicleResponse> search(String term, UUID customerId, Boolean active, Pageable pageable) {
-		return PageResponse.from(vehicleRepository.search(currentUser.requireWorkshopId(), normalize(term), customerId,
-				active, pageable), VehicleResponse::from);
+		UUID workshopId = currentUser.requireWorkshopId();
+		Page<Vehicle> page = vehicleRepository.search(workshopId, normalize(term), customerId, active, pageable);
+		Map<UUID, String> covers = loadCoverMap(workshopId, page.getContent());
+		return PageResponse.from(page, vehicle -> VehicleResponse.from(vehicle, covers.get(vehicle.getId())));
 	}
 
 	@Override
@@ -71,14 +80,29 @@ public class VehicleServiceImpl implements VehicleService {
 		customerRepository.findByIdAndWorkshopId(customerId, workshopId)
 				.orElseThrow(() -> ResourceNotFoundException.of("Cliente"));
 
-		return vehicleRepository.findByWorkshopIdAndCustomerIdOrderByPlateAsc(workshopId, customerId).stream()
-				.map(VehicleResponse::from).toList();
+		List<Vehicle> list = vehicleRepository.findByWorkshopIdAndCustomerIdOrderByPlateAsc(workshopId, customerId);
+		Map<UUID, String> covers = loadCoverMap(workshopId, list);
+		return list.stream().map(vehicle -> VehicleResponse.from(vehicle, covers.get(vehicle.getId()))).toList();
 	}
 
 	@Override
 	@Transactional(readOnly = true)
 	public VehicleResponse findById(UUID id) {
-		return VehicleResponse.from(load(id));
+		Vehicle vehicle = load(id);
+		Map<UUID, String> covers = loadCoverMap(currentUser.requireWorkshopId(), List.of(vehicle));
+		return VehicleResponse.from(vehicle, covers.get(vehicle.getId()));
+	}
+
+	private Map<UUID, String> loadCoverMap(UUID workshopId, List<Vehicle> vehicles) {
+		if (vehicles.isEmpty()) {
+			return Map.of();
+		}
+		List<UUID> ids = vehicles.stream().map(Vehicle::getId).toList();
+		Map<UUID, String> map = new HashMap<>();
+		for (VehiclePhoto photo : vehiclePhotoRepository.findCoverPhotos(workshopId, ids)) {
+			map.putIfAbsent(photo.getVehicle().getId(), photo.getImageUrl());
+		}
+		return map;
 	}
 
 	@Override
