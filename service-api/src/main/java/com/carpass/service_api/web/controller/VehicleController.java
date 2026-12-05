@@ -22,11 +22,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.carpass.service_api.security.RoleExpressions;
 import com.carpass.service_api.service.VehicleHistoryService;
+import com.carpass.service_api.service.VehiclePhotoService;
 import com.carpass.service_api.service.VehicleService;
 import com.carpass.service_api.web.dto.common.ActiveStatusRequest;
 import com.carpass.service_api.web.dto.common.PageResponse;
 import com.carpass.service_api.web.dto.vehicle.MaintenanceRecordRequest;
 import com.carpass.service_api.web.dto.vehicle.VehicleHistoryEntryResponse;
+import com.carpass.service_api.web.dto.vehicle.VehiclePhotoRequest;
+import com.carpass.service_api.web.dto.vehicle.VehiclePhotoResponse;
 import com.carpass.service_api.web.dto.vehicle.VehicleRequest;
 import com.carpass.service_api.web.dto.vehicle.VehicleResponse;
 
@@ -42,10 +45,13 @@ public class VehicleController {
 
 	private final VehicleService vehicleService;
 	private final VehicleHistoryService vehicleHistoryService;
+	private final VehiclePhotoService vehiclePhotoService;
 
-	public VehicleController(VehicleService vehicleService, VehicleHistoryService vehicleHistoryService) {
+	public VehicleController(VehicleService vehicleService, VehicleHistoryService vehicleHistoryService,
+			VehiclePhotoService vehiclePhotoService) {
 		this.vehicleService = vehicleService;
 		this.vehicleHistoryService = vehicleHistoryService;
+		this.vehiclePhotoService = vehiclePhotoService;
 	}
 
 	/**
@@ -122,5 +128,31 @@ public class VehicleController {
 	@PreAuthorize(RoleExpressions.FRONT_DESK)
 	public ResponseEntity<VehicleResponse> deactivate(@PathVariable UUID id) {
 		return ResponseEntity.ok(vehicleService.changeStatus(id, false));
+	}
+
+	@GetMapping("/{id}/photos")
+	public ResponseEntity<List<VehiclePhotoResponse>> listPhotos(@PathVariable UUID id) {
+		return ResponseEntity.ok(vehiclePhotoService.list(id));
+	}
+
+	@PostMapping("/{id}/photos")
+	@PreAuthorize(RoleExpressions.ANY_STAFF)
+	public ResponseEntity<VehiclePhotoResponse> addPhoto(@PathVariable UUID id,
+			@RequestBody @Valid VehiclePhotoRequest request) {
+		VehiclePhotoResponse saved = vehiclePhotoService.add(id, request);
+		return ResponseEntity.created(URI.create("/api/v1/vehicles/" + id + "/photos/" + saved.id())).body(saved);
+	}
+
+	@PatchMapping("/{id}/photos/{photoId}/cover")
+	@PreAuthorize(RoleExpressions.ANY_STAFF)
+	public ResponseEntity<VehiclePhotoResponse> setCoverPhoto(@PathVariable UUID id, @PathVariable UUID photoId) {
+		return ResponseEntity.ok(vehiclePhotoService.setCover(id, photoId));
+	}
+
+	@DeleteMapping("/{id}/photos/{photoId}")
+	@PreAuthorize(RoleExpressions.ANY_STAFF)
+	public ResponseEntity<Void> deletePhoto(@PathVariable UUID id, @PathVariable UUID photoId) {
+		vehiclePhotoService.delete(id, photoId);
+		return ResponseEntity.noContent().build();
 	}
 }
