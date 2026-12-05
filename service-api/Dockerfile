@@ -13,7 +13,10 @@ RUN ./gradlew bootJar --no-daemon -x test
 # Runtime stage
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-COPY --from=build /app/build/libs/*.jar app.jar
+
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+COPY --from=build --chown=appuser:appgroup /app/build/libs/*.jar app.jar
+USER appuser
 
 ENV SERVER_PORT=8080
 EXPOSE 8080
