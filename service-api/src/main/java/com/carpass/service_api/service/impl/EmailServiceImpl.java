@@ -131,8 +131,7 @@ public class EmailServiceImpl implements EmailService {
 		String html = templateEngine.process(template, context);
 
 		if (!enabled) {
-			log.warn("[e-mail DESATIVADO — nada foi entregue] Para: {} | Assunto: {}", to, subject);
-			log.debug("[e-mail desativado] Corpo:\n{}", html);
+			log.warn("[e-mail DESATIVADO — nada foi entregue] Para: {} | Assunto: {}", maskEmail(to), subject);
 			return;
 		}
 
@@ -150,10 +149,18 @@ public class EmailServiceImpl implements EmailService {
 			helper.setSubject(subject);
 			helper.setText(html, true);
 			mailSender.send(message);
-			log.info("E-mail '{}' enviado para {}", subject, to);
+			log.info("E-mail '{}' enviado para {}", subject, maskEmail(to));
 		} catch (Exception ex) {
 			// Falha de e-mail nunca deve derrubar a operacao de negocio.
-			log.error("Falha ao enviar o e-mail '{}' para {}: {}", subject, to, ex.getMessage());
+			log.error("Falha ao enviar o e-mail '{}' para {}: {}", subject, maskEmail(to), ex.getMessage());
 		}
+	}
+
+	private String maskEmail(String email) {
+		if (email == null || !email.contains("@")) {
+			return "***";
+		}
+		int at = email.indexOf('@');
+		return (at <= 1 ? "*" : email.charAt(0) + "***") + email.substring(at);
 	}
 }
