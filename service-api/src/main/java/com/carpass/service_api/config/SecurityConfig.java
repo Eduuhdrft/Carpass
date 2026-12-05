@@ -104,6 +104,10 @@ public class SecurityConfig {
 						// O encaminhamento interno para /error nunca deve virar 401: isso
 						// trocaria a causa real do erro por uma mensagem de sessao expirada.
 						.requestMatchers("/error").permitAll()
+						// Handshake do WebSocket: o navegador nao envia Authorization no
+						// upgrade. A autenticacao acontece no frame STOMP CONNECT
+						// (WebSocketConfig), que recusa conexao sem JWT valido.
+						.requestMatchers(HttpMethod.GET, "/ws", "/ws/**").permitAll()
 						.anyRequest().authenticated())
 				.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
 				.addFilterBefore(rateLimitingFilter, JwtAuthenticationFilter.class)
