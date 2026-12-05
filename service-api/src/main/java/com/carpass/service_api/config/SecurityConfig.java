@@ -83,7 +83,14 @@ public class SecurityConfig {
 				.headers(headers -> headers
 						.frameOptions(frame -> frame.deny())
 						.contentTypeOptions(contentType -> {
-						}))
+						})
+						.httpStrictTransportSecurity(hsts -> hsts
+								.includeSubDomains(true)
+								.maxAgeInSeconds(31536000))
+						.referrerPolicy(referrer -> referrer
+								.policy(org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+						.permissionsPolicy(permissions -> permissions
+								.policy("camera=(), microphone=(), geolocation=()")))
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 						.requestMatchers(HttpMethod.POST, PUBLIC_POST_ENDPOINTS).permitAll()
