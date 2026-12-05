@@ -51,6 +51,9 @@ class FinanceServiceImplTest {
 	private WorkOrderRepository workOrderRepository;
 
 	@Mock
+	private com.carpass.service_api.repository.CounterSaleRepository counterSaleRepository;
+
+	@Mock
 	private ExpenseRepository expenseRepository;
 
 	@Mock
@@ -63,7 +66,8 @@ class FinanceServiceImplTest {
 
 	@BeforeEach
 	void setUp() {
-		service = new FinanceServiceImpl(workOrderRepository, expenseRepository, financeAccess, currentUser);
+		service = new FinanceServiceImpl(workOrderRepository, counterSaleRepository, expenseRepository, financeAccess,
+				currentUser);
 		lenient().when(currentUser.requireWorkshopId()).thenReturn(OFICINA);
 	}
 

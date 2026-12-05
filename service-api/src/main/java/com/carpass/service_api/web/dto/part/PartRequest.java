@@ -53,5 +53,8 @@ public record PartRequest(
 		@PositiveOrZero(message = "O estoque inicial nao pode ser negativo")
 		Integer initialStock,
 
-		String imageUrl) {
+		String imageUrl,
+
+		@Size(max = 500)
+		String compatibility) {
 }

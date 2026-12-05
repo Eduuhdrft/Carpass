@@ -66,6 +66,9 @@ public class Part extends BaseEntity {
 	@Column(name = "image_url", columnDefinition = "TEXT")
 	private String imageUrl;
 
+	@Column(name = "compatibility", length = 500)
+	private String compatibility;
+
 	public Part() {
 		// construtor sem argumentos exigido pelo JPA
 	}
@@ -156,6 +159,14 @@ public class Part extends BaseEntity {
 
 	public void setImageUrl(String imageUrl) {
 		this.imageUrl = imageUrl;
+	}
+
+	public String getCompatibility() {
+		return compatibility;
+	}
+
+	public void setCompatibility(String compatibility) {
+		this.compatibility = compatibility;
 	}
 
 	/** Indica se o estoque atual esta igual ou abaixo do minimo configurado. */

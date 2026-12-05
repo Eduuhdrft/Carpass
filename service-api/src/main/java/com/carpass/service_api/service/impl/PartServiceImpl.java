@@ -208,6 +208,7 @@ public class PartServiceImpl implements PartService {
 		part.setSalePrice(request.salePrice());
 		part.setMinimumStock(request.minimumStock());
 		part.setImageUrl(normalizeImageUrl(request.imageUrl()));
+		part.setCompatibility(blankToNull(request.compatibility()));
 	}
 
 	private String normalizeImageUrl(String raw) {

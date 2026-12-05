@@ -18,13 +18,14 @@ import com.carpass.service_api.domain.model.PartType;
  */
 public record PartResponse(UUID id, String code, String name, String manufacturer, UUID partTypeId,
 		String partTypeName, BigDecimal costPrice, BigDecimal salePrice, Integer stockQuantity, Integer minimumStock,
-		boolean belowMinimumStock, boolean active, String imageUrl, LocalDateTime createdAt) {
+		boolean belowMinimumStock, boolean active, String imageUrl, String compatibility, LocalDateTime createdAt) {
 
 	public static PartResponse from(Part part) {
 		PartType type = part.getPartType();
 		return new PartResponse(part.getId(), part.getCode(), part.getName(), part.getManufacturer(),
 				type == null ? null : type.getId(), type == null ? null : type.getName(),
 				part.getCostPrice(), part.getSalePrice(), part.getStockQuantity(), part.getMinimumStock(),
-				part.isBelowMinimumStock(), part.isActive(), part.getImageUrl(), part.getCreatedAt());
+				part.isBelowMinimumStock(), part.isActive(), part.getImageUrl(), part.getCompatibility(),
+				part.getCreatedAt());
 	}
 }

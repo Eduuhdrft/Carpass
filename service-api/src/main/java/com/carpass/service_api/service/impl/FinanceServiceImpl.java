@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.carpass.service_api.exception.BusinessException;
+import com.carpass.service_api.repository.CounterSaleRepository;
 import com.carpass.service_api.repository.ExpenseRepository;
 import com.carpass.service_api.repository.WorkOrderRepository;
 import com.carpass.service_api.repository.projection.CategoryAmount;
@@ -81,13 +82,15 @@ public class FinanceServiceImpl implements FinanceService {
 	private static final Locale PT_BR = Locale.forLanguageTag("pt-BR");
 
 	private final WorkOrderRepository workOrderRepository;
+	private final CounterSaleRepository counterSaleRepository;
 	private final ExpenseRepository expenseRepository;
 	private final FinanceAccess financeAccess;
 	private final CurrentUser currentUser;
 
-	public FinanceServiceImpl(WorkOrderRepository workOrderRepository, ExpenseRepository expenseRepository,
-			FinanceAccess financeAccess, CurrentUser currentUser) {
+	public FinanceServiceImpl(WorkOrderRepository workOrderRepository, CounterSaleRepository counterSaleRepository,
+			ExpenseRepository expenseRepository, FinanceAccess financeAccess, CurrentUser currentUser) {
 		this.workOrderRepository = workOrderRepository;
+		this.counterSaleRepository = counterSaleRepository;
 		this.expenseRepository = expenseRepository;
 		this.financeAccess = financeAccess;
 		this.currentUser = currentUser;
@@ -108,8 +111,9 @@ public class FinanceServiceImpl implements FinanceService {
 		LocalDate de = inicioDaJanela.atDay(1);
 		LocalDate ate = escolhido.atEndOfMonth();
 
-		Map<YearMonth, MonthlyAmount> faturamento = indexar(
-				workOrderRepository.sumRevenueByMonth(workshopId, de.atStartOfDay(), ate.atTime(LocalTime.MAX)));
+		Map<YearMonth, MonthlyAmount> faturamento = mergeRevenue(
+				workOrderRepository.sumRevenueByMonth(workshopId, de.atStartOfDay(), ate.atTime(LocalTime.MAX)),
+				counterSaleRepository.sumRevenueByMonth(workshopId, de.atStartOfDay(), ate.atTime(LocalTime.MAX)));
 		Map<YearMonth, MonthlyAmount> despesas = indexar(expenseRepository.sumByMonth(workshopId, de, ate));
 
 		FinanceSummary resumo = resumoDe(escolhido, faturamento, despesas);
@@ -117,7 +121,6 @@ public class FinanceServiceImpl implements FinanceService {
 		FinanceSummary resumoAnterior = resumoDe(anterior, faturamento, despesas);
 
 		List<MonthlyPoint> serie = serie(inicioDaJanela, RECENT_MONTHS, faturamento, despesas);
-
 		List<CategoryExpense> porCategoria = porCategoria(workshopId, escolhido.atDay(1), escolhido.atEndOfMonth(),
 				resumo.expenses());
 
@@ -137,8 +140,9 @@ public class FinanceServiceImpl implements FinanceService {
 		LocalDate de = janeiro.atDay(1);
 		LocalDate ate = YearMonth.of(ano, 12).atEndOfMonth();
 
-		Map<YearMonth, MonthlyAmount> faturamento = indexar(
-				workOrderRepository.sumRevenueByMonth(workshopId, de.atStartOfDay(), ate.atTime(LocalTime.MAX)));
+		Map<YearMonth, MonthlyAmount> faturamento = mergeRevenue(
+				workOrderRepository.sumRevenueByMonth(workshopId, de.atStartOfDay(), ate.atTime(LocalTime.MAX)),
+				counterSaleRepository.sumRevenueByMonth(workshopId, de.atStartOfDay(), ate.atTime(LocalTime.MAX)));
 		Map<YearMonth, MonthlyAmount> despesas = indexar(expenseRepository.sumByMonth(workshopId, de, ate));
 
 		List<MonthlyPoint> meses = serie(janeiro, 12, faturamento, despesas);
@@ -182,6 +186,7 @@ public class FinanceServiceImpl implements FinanceService {
 		Set<Integer> anos = new LinkedHashSet<>();
 		anos.add(agora.getYear());
 		anos.addAll(workOrderRepository.findYearsWithRevenue(workshopId));
+		anos.addAll(counterSaleRepository.findYearsWithRevenue(workshopId));
 		anos.addAll(expenseRepository.findYearsWithExpenses(workshopId));
 
 		List<Integer> ordenados = anos.stream().sorted(Comparator.reverseOrder()).toList();
@@ -222,6 +227,24 @@ public class FinanceServiceImpl implements FinanceService {
 		Map<YearMonth, MonthlyAmount> mapa = new HashMap<>();
 		for (MonthlyAmount linha : linhas) {
 			mapa.put(YearMonth.of(linha.year(), linha.month()), linha);
+		}
+		return mapa;
+	}
+
+	private Map<YearMonth, MonthlyAmount> mergeRevenue(List<MonthlyAmount> orders, List<MonthlyAmount> counterSales) {
+		Map<YearMonth, MonthlyAmount> mapa = indexar(orders);
+		for (MonthlyAmount venda : counterSales) {
+			YearMonth key = YearMonth.of(venda.year(), venda.month());
+			MonthlyAmount existing = mapa.get(key);
+			if (existing == null) {
+				mapa.put(key, venda);
+			} else {
+				mapa.put(key, new MonthlyAmount(
+						venda.year(),
+						venda.month(),
+						existing.amount().add(venda.amount()),
+						existing.count() + venda.count()));
+			}
 		}
 		return mapa;
 	}

@@ -65,7 +65,8 @@ public final class PartSpecifications {
 				predicates.add(cb.or(
 						cb.like(cb.lower(root.get("name")), pattern),
 						cb.like(cb.lower(cb.coalesce(root.get("code"), "")), pattern),
-						cb.like(cb.lower(cb.coalesce(root.get("manufacturer"), "")), pattern)));
+						cb.like(cb.lower(cb.coalesce(root.get("manufacturer"), "")), pattern),
+						cb.like(cb.lower(cb.coalesce(root.get("compatibility"), "")), pattern)));
 			}
 
 			return cb.and(predicates.toArray(new Predicate[0]));
