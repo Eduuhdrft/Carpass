@@ -1,5 +1,6 @@
 package com.carpass.service_api.service.impl;
 
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
@@ -184,6 +185,31 @@ public class PartServiceImpl implements PartService {
 		Part part = load(id);
 		stockService.register(part, request.type(), request.quantity(), request.reason(), null);
 		return PartResponse.from(part);
+	}
+
+	@Override
+	@Transactional
+	public List<PartResponse> batchInbound(com.carpass.service_api.web.dto.part.BatchInboundRequest request) {
+		String reason = blankToNull(request.reason());
+		if (reason == null) {
+			reason = "Entrada em lote";
+		}
+		List<PartResponse> updated = new ArrayList<>(request.items().size());
+		for (var item : request.items()) {
+			Part part = load(item.partId());
+			if (item.costPrice() != null) {
+				part.setCostPrice(item.costPrice());
+			}
+			if (item.salePrice() != null) {
+				part.setSalePrice(item.salePrice());
+			}
+			if (item.costPrice() != null || item.salePrice() != null) {
+				partRepository.save(part);
+			}
+			stockService.register(part, StockMovementType.INBOUND, item.quantity(), reason, null);
+			updated.add(PartResponse.from(part));
+		}
+		return updated;
 	}
 
 	@Override

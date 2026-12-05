@@ -24,6 +24,7 @@ import com.carpass.service_api.security.RoleExpressions;
 import com.carpass.service_api.service.PartService;
 import com.carpass.service_api.web.dto.common.ActiveStatusRequest;
 import com.carpass.service_api.web.dto.common.PageResponse;
+import com.carpass.service_api.web.dto.part.BatchInboundRequest;
 import com.carpass.service_api.web.dto.part.PartFilter;
 import com.carpass.service_api.web.dto.part.PartManufacturerResponse;
 import com.carpass.service_api.web.dto.part.PartRequest;
@@ -117,6 +118,13 @@ public class PartController {
 	public ResponseEntity<PartResponse> registerStockMovement(@PathVariable UUID id,
 			@RequestBody @Valid StockMovementRequest request) {
 		return ResponseEntity.ok(partService.registerStockMovement(id, request));
+	}
+
+	/** Entrada em lote para conferencia de caixas e bipagem continua. */
+	@PostMapping("/batch-inbound")
+	@PreAuthorize(RoleExpressions.MANAGEMENT)
+	public ResponseEntity<List<PartResponse>> batchInbound(@RequestBody @Valid BatchInboundRequest request) {
+		return ResponseEntity.ok(partService.batchInbound(request));
 	}
 
 	@PatchMapping("/{id}/status")

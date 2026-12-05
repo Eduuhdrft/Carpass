@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 
 import com.carpass.service_api.web.dto.common.PageResponse;
+import com.carpass.service_api.web.dto.part.BatchInboundRequest;
 import com.carpass.service_api.web.dto.part.PartFilter;
 import com.carpass.service_api.web.dto.part.PartManufacturerResponse;
 import com.carpass.service_api.web.dto.part.PartRequest;
@@ -44,6 +45,8 @@ public interface PartService {
 
 	/** Registra entrada, saida ou ajuste manual de estoque. */
 	PartResponse registerStockMovement(UUID id, StockMovementRequest request);
+
+	List<PartResponse> batchInbound(BatchInboundRequest request);
 
 	PageResponse<StockMovementResponse> findStockMovements(UUID id, Pageable pageable);
 }
