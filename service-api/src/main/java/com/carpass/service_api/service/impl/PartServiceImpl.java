@@ -242,7 +242,7 @@ public class PartServiceImpl implements PartService {
 		if (trimmed == null) {
 			return null;
 		}
-		if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+		if (trimmed.startsWith("https://")) {
 			return trimmed;
 		}
 		Matcher matcher = PHOTO_DATA_URI.matcher(trimmed);
