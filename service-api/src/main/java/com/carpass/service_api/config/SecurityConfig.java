@@ -22,6 +22,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import com.carpass.service_api.security.JwtAuthenticationFilter;
+import com.carpass.service_api.security.RateLimitingFilter;
 import com.carpass.service_api.security.RestAccessDeniedHandler;
 import com.carpass.service_api.security.RestAuthenticationEntryPoint;
 
@@ -53,14 +54,17 @@ public class SecurityConfig {
 	};
 
 	private final JwtAuthenticationFilter jwtAuthenticationFilter;
+	private final RateLimitingFilter rateLimitingFilter;
 	private final RestAuthenticationEntryPoint authenticationEntryPoint;
 	private final RestAccessDeniedHandler accessDeniedHandler;
 	private final SecurityProperties securityProperties;
 
 	public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
+			RateLimitingFilter rateLimitingFilter,
 			RestAuthenticationEntryPoint authenticationEntryPoint, RestAccessDeniedHandler accessDeniedHandler,
 			SecurityProperties securityProperties) {
 		this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+		this.rateLimitingFilter = rateLimitingFilter;
 		this.authenticationEntryPoint = authenticationEntryPoint;
 		this.accessDeniedHandler = accessDeniedHandler;
 		this.securityProperties = securityProperties;
@@ -95,6 +99,7 @@ public class SecurityConfig {
 						.requestMatchers("/error").permitAll()
 						.anyRequest().authenticated())
 				.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+				.addFilterBefore(rateLimitingFilter, JwtAuthenticationFilter.class)
 				.build();
 	}
 
