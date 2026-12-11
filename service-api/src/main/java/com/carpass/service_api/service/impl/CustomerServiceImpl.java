@@ -1,24 +1,34 @@
 package com.carpass.service_api.service.impl;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.carpass.service_api.domain.model.Customer;
+import com.carpass.service_api.domain.model.Vehicle;
+import com.carpass.service_api.domain.model.VehiclePhoto;
 import com.carpass.service_api.domain.model.Workshop;
 import com.carpass.service_api.exception.ConflictException;
 import com.carpass.service_api.exception.ResourceNotFoundException;
 import com.carpass.service_api.repository.CustomerRepository;
+import com.carpass.service_api.repository.VehiclePhotoRepository;
+import com.carpass.service_api.repository.VehicleRepository;
 import com.carpass.service_api.repository.WorkshopRepository;
 import com.carpass.service_api.security.CurrentUser;
 import com.carpass.service_api.service.CustomerService;
 import com.carpass.service_api.web.dto.common.PageResponse;
 import com.carpass.service_api.web.dto.customer.CustomerRequest;
 import com.carpass.service_api.web.dto.customer.CustomerResponse;
+import com.carpass.service_api.web.dto.customer.CustomerVehicleSummary;
 
 /**
  * Regras de cadastro de clientes.
@@ -35,12 +45,17 @@ public class CustomerServiceImpl implements CustomerService {
 	private static final Logger log = LoggerFactory.getLogger(CustomerServiceImpl.class);
 
 	private final CustomerRepository customerRepository;
+	private final VehicleRepository vehicleRepository;
+	private final VehiclePhotoRepository vehiclePhotoRepository;
 	private final WorkshopRepository workshopRepository;
 	private final CurrentUser currentUser;
 
-	public CustomerServiceImpl(CustomerRepository customerRepository, WorkshopRepository workshopRepository,
+	public CustomerServiceImpl(CustomerRepository customerRepository, VehicleRepository vehicleRepository,
+			VehiclePhotoRepository vehiclePhotoRepository, WorkshopRepository workshopRepository,
 			CurrentUser currentUser) {
 		this.customerRepository = customerRepository;
+		this.vehicleRepository = vehicleRepository;
+		this.vehiclePhotoRepository = vehiclePhotoRepository;
 		this.workshopRepository = workshopRepository;
 		this.currentUser = currentUser;
 	}
@@ -48,15 +63,21 @@ public class CustomerServiceImpl implements CustomerService {
 	@Override
 	@Transactional(readOnly = true)
 	public PageResponse<CustomerResponse> search(String term, Boolean active, Pageable pageable) {
-		return PageResponse.from(
-				customerRepository.search(currentUser.requireWorkshopId(), normalize(term), active, pageable),
-				CustomerResponse::from);
+		UUID workshopId = currentUser.requireWorkshopId();
+		Page<Customer> page = customerRepository.search(workshopId, normalize(term), active, pageable);
+		List<UUID> customerIds = page.getContent().stream().map(Customer::getId).toList();
+		Map<UUID, List<CustomerVehicleSummary>> vehiclesByCustomer = loadVehiclesMap(workshopId, customerIds);
+		return PageResponse.from(page,
+				customer -> CustomerResponse.from(customer, vehiclesByCustomer.getOrDefault(customer.getId(), List.of())));
 	}
 
 	@Override
 	@Transactional(readOnly = true)
 	public CustomerResponse findById(UUID id) {
-		return CustomerResponse.from(load(id));
+		Customer customer = load(id);
+		Map<UUID, List<CustomerVehicleSummary>> vehicles = loadVehiclesMap(currentUser.requireWorkshopId(),
+				List.of(customer.getId()));
+		return CustomerResponse.from(customer, vehicles.getOrDefault(customer.getId(), List.of()));
 	}
 
 	@Override
@@ -85,10 +106,11 @@ public class CustomerServiceImpl implements CustomerService {
 	@Transactional
 	public CustomerResponse update(UUID id, CustomerRequest request) {
 		Customer customer = load(id);
+		UUID workshopId = currentUser.requireWorkshopId();
 		String document = onlyDigits(request.document());
 
 		if (document != null && customerRepository.existsByWorkshopIdAndDocumentIgnoreCaseAndIdNot(
-				currentUser.requireWorkshopId(), document, id)) {
+				workshopId, document, id)) {
 			throw new ConflictException("Ja existe outro cliente com este CPF/CNPJ nesta oficina.");
 		}
 
@@ -96,7 +118,8 @@ public class CustomerServiceImpl implements CustomerService {
 		customerRepository.save(customer);
 
 		log.info("Cliente atualizado: cliente={}", id);
-		return CustomerResponse.from(customer);
+		Map<UUID, List<CustomerVehicleSummary>> vehicles = loadVehiclesMap(workshopId, List.of(customer.getId()));
+		return CustomerResponse.from(customer, vehicles.getOrDefault(customer.getId(), List.of()));
 	}
 
 	@Override
@@ -107,10 +130,36 @@ public class CustomerServiceImpl implements CustomerService {
 		customerRepository.save(customer);
 
 		log.info("Cliente {}: cliente={}", active ? "reativado" : "desativado", id);
-		return CustomerResponse.from(customer);
+		Map<UUID, List<CustomerVehicleSummary>> vehicles = loadVehiclesMap(currentUser.requireWorkshopId(),
+				List.of(customer.getId()));
+		return CustomerResponse.from(customer, vehicles.getOrDefault(customer.getId(), List.of()));
 	}
 
 	// -------------------------------------------------------------- apoio
+	private Map<UUID, List<CustomerVehicleSummary>> loadVehiclesMap(UUID workshopId, List<UUID> customerIds) {
+		if (customerIds.isEmpty()) {
+			return Map.of();
+		}
+		List<Vehicle> vehicles = vehicleRepository.findByWorkshopIdAndCustomerIdInOrderByPlateAsc(workshopId,
+				customerIds);
+		if (vehicles.isEmpty()) {
+			return Map.of();
+		}
+		List<UUID> vehicleIds = vehicles.stream().map(Vehicle::getId).toList();
+		Map<UUID, String> covers = new HashMap<>();
+		for (VehiclePhoto photo : vehiclePhotoRepository.findCoverPhotos(workshopId, vehicleIds)) {
+			covers.putIfAbsent(photo.getVehicle().getId(), photo.getImageUrl());
+		}
+
+		Map<UUID, List<CustomerVehicleSummary>> grouped = new HashMap<>();
+		for (Vehicle vehicle : vehicles) {
+			UUID customerId = vehicle.getCustomer().getId();
+			grouped.computeIfAbsent(customerId, k -> new ArrayList<>())
+					.add(CustomerVehicleSummary.from(vehicle, covers.get(vehicle.getId())));
+		}
+		return grouped;
+	}
+
 	private void apply(CustomerRequest request, Customer customer, String document) {
 		customer.setType(request.type());
 		customer.setName(request.name().trim());

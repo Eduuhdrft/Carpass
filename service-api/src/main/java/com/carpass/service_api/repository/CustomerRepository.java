@@ -25,8 +25,7 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
 	long countByWorkshopIdAndActiveTrue(UUID workshopId);
 
 	/**
-	 * Busca por nome, documento, telefone ou e-mail. O termo nulo ou vazio devolve
-	 * todos os clientes da oficina.
+	 * Busca por nome, documento, telefone, e-mail ou moto (placa/marca/modelo).
 	 */
 	@Query("""
 			select c from Customer c
@@ -36,7 +35,15 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
 			       or lower(c.name) like lower(concat('%', :term, '%'))
 			       or lower(coalesce(c.document, '')) like lower(concat('%', :term, '%'))
 			       or lower(coalesce(c.phone, '')) like lower(concat('%', :term, '%'))
-			       or lower(coalesce(c.email, '')) like lower(concat('%', :term, '%')))
+			       or lower(coalesce(c.email, '')) like lower(concat('%', :term, '%'))
+			       or exists (
+			           select v.id from Vehicle v
+			           where v.customer = c
+			             and v.workshop.id = :workshopId
+			             and (lower(v.plate) like lower(concat('%', :term, '%'))
+			               or lower(v.brand) like lower(concat('%', :term, '%'))
+			               or lower(v.model) like lower(concat('%', :term, '%')))
+			       ))
 			""")
 	Page<Customer> search(@Param("workshopId") UUID workshopId, @Param("term") String term,
 			@Param("active") Boolean active, Pageable pageable);

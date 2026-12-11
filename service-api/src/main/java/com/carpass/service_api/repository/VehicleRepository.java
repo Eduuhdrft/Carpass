@@ -1,5 +1,6 @@
 package com.carpass.service_api.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,6 +26,8 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
 	boolean existsByWorkshopIdAndPlateIgnoreCaseAndIdNot(UUID workshopId, String plate, UUID id);
 
 	List<Vehicle> findByWorkshopIdAndCustomerIdOrderByPlateAsc(UUID workshopId, UUID customerId);
+
+	List<Vehicle> findByWorkshopIdAndCustomerIdInOrderByPlateAsc(UUID workshopId, Collection<UUID> customerIds);
 
 	long countByWorkshopIdAndActiveTrue(UUID workshopId);
 
