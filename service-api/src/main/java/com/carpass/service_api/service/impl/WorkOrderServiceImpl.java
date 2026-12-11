@@ -37,6 +37,12 @@ import com.carpass.service_api.exception.ResourceNotFoundException;
 import com.carpass.service_api.repository.EmployeeRepository;
 import com.carpass.service_api.repository.PartRepository;
 import com.carpass.service_api.repository.ServiceCatalogRepository;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.carpass.service_api.domain.model.VehiclePhoto;
+import com.carpass.service_api.repository.VehiclePhotoRepository;
 import com.carpass.service_api.repository.VehicleRepository;
 import com.carpass.service_api.repository.WorkOrderRepository;
 import com.carpass.service_api.repository.WorkOrderStatusHistoryRepository;
@@ -89,6 +95,7 @@ public class WorkOrderServiceImpl implements WorkOrderService {
 	private final WorkOrderRepository workOrderRepository;
 	private final WorkOrderStatusHistoryRepository statusHistoryRepository;
 	private final VehicleRepository vehicleRepository;
+	private final VehiclePhotoRepository vehiclePhotoRepository;
 	private final EmployeeRepository employeeRepository;
 	private final PartRepository partRepository;
 	private final ServiceCatalogRepository serviceCatalogRepository;
@@ -101,13 +108,15 @@ public class WorkOrderServiceImpl implements WorkOrderService {
 
 	public WorkOrderServiceImpl(WorkOrderRepository workOrderRepository,
 			WorkOrderStatusHistoryRepository statusHistoryRepository, VehicleRepository vehicleRepository,
-			EmployeeRepository employeeRepository, PartRepository partRepository,
+			VehiclePhotoRepository vehiclePhotoRepository, EmployeeRepository employeeRepository,
+			PartRepository partRepository,
 			ServiceCatalogRepository serviceCatalogRepository, WorkshopRepository workshopRepository,
 			StockService stockService, EmailService emailService, QuoteApprovalTokenIssuer quoteTokenIssuer,
 			RealtimeNotifier realtimeNotifier, CurrentUser currentUser) {
 		this.workOrderRepository = workOrderRepository;
 		this.statusHistoryRepository = statusHistoryRepository;
 		this.vehicleRepository = vehicleRepository;
+		this.vehiclePhotoRepository = vehiclePhotoRepository;
 		this.employeeRepository = employeeRepository;
 		this.partRepository = partRepository;
 		this.serviceCatalogRepository = serviceCatalogRepository;
@@ -125,10 +134,13 @@ public class WorkOrderServiceImpl implements WorkOrderService {
 	public PageResponse<WorkOrderSummaryResponse> search(String term, WorkOrderStatus status, UUID mechanicId,
 			UUID customerId, UUID vehicleId, LocalDate from, LocalDate to, Pageable pageable) {
 
-		Specification<WorkOrder> filter = WorkOrderSpecifications.filter(currentUser.requireWorkshopId(),
+		UUID workshopId = currentUser.requireWorkshopId();
+		Specification<WorkOrder> filter = WorkOrderSpecifications.filter(workshopId,
 				normalize(term), status, mechanicId, customerId, vehicleId, startOfDay(from), endOfDay(to));
 
-		return PageResponse.from(workOrderRepository.findAll(filter, pageable), WorkOrderSummaryResponse::from);
+		var page = workOrderRepository.findAll(filter, pageable);
+		Map<UUID, String> covers = loadCoverMap(workshopId, page.getContent());
+		return PageResponse.from(page, order -> WorkOrderSummaryResponse.from(order, covers.get(order.getVehicle().getId())));
 	}
 
 	@Override
@@ -907,7 +919,20 @@ public class WorkOrderServiceImpl implements WorkOrderService {
 	}
 
 	private WorkOrderResponse respond(WorkOrder order) {
-		return WorkOrderResponse.from(order, isEditable(order));
+		String cover = loadCoverMap(order.getWorkshop().getId(), List.of(order)).get(order.getVehicle().getId());
+		return WorkOrderResponse.from(order, isEditable(order), cover);
+	}
+
+	private Map<UUID, String> loadCoverMap(UUID workshopId, List<WorkOrder> orders) {
+		if (orders.isEmpty()) {
+			return Map.of();
+		}
+		List<UUID> vehicleIds = orders.stream().map(o -> o.getVehicle().getId()).distinct().toList();
+		Map<UUID, String> map = new HashMap<>();
+		for (VehiclePhoto photo : vehiclePhotoRepository.findCoverPhotos(workshopId, vehicleIds)) {
+			map.putIfAbsent(photo.getVehicle().getId(), photo.getImageUrl());
+		}
+		return map;
 	}
 
 	private String noteOr(NoteRequest request, String fallback) {

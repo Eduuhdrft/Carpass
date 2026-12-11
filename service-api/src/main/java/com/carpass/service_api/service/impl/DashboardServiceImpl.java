@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -15,9 +16,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.carpass.service_api.domain.enums.WorkOrderStatus;
+import com.carpass.service_api.domain.model.VehiclePhoto;
+import com.carpass.service_api.domain.model.WorkOrder;
 import com.carpass.service_api.repository.CustomerRepository;
 import com.carpass.service_api.repository.EmployeeRepository;
 import com.carpass.service_api.repository.PartRepository;
+import com.carpass.service_api.repository.VehiclePhotoRepository;
 import com.carpass.service_api.repository.VehicleRepository;
 import com.carpass.service_api.repository.WorkOrderRepository;
 import com.carpass.service_api.security.CurrentUser;
@@ -47,17 +51,20 @@ public class DashboardServiceImpl implements DashboardService {
 	private final WorkOrderRepository workOrderRepository;
 	private final CustomerRepository customerRepository;
 	private final VehicleRepository vehicleRepository;
+	private final VehiclePhotoRepository vehiclePhotoRepository;
 	private final EmployeeRepository employeeRepository;
 	private final PartRepository partRepository;
 	private final FinanceAccess financeAccess;
 	private final CurrentUser currentUser;
 
 	public DashboardServiceImpl(WorkOrderRepository workOrderRepository, CustomerRepository customerRepository,
-			VehicleRepository vehicleRepository, EmployeeRepository employeeRepository, PartRepository partRepository,
+			VehicleRepository vehicleRepository, VehiclePhotoRepository vehiclePhotoRepository,
+			EmployeeRepository employeeRepository, PartRepository partRepository,
 			FinanceAccess financeAccess, CurrentUser currentUser) {
 		this.workOrderRepository = workOrderRepository;
 		this.customerRepository = customerRepository;
 		this.vehicleRepository = vehicleRepository;
+		this.vehiclePhotoRepository = vehiclePhotoRepository;
 		this.employeeRepository = employeeRepository;
 		this.partRepository = partRepository;
 		this.financeAccess = financeAccess;
@@ -133,13 +140,30 @@ public class DashboardServiceImpl implements DashboardService {
 	}
 
 	private List<WorkOrderSummaryResponse> recentOrders(UUID workshopId) {
-		return workOrderRepository.findRecent(workshopId, PageRequest.of(0, SHORT_LIST_SIZE)).stream()
-				.map(WorkOrderSummaryResponse::from).toList();
+		List<WorkOrder> orders = workOrderRepository.findRecent(workshopId, PageRequest.of(0, SHORT_LIST_SIZE));
+		Map<UUID, String> covers = loadCoverMap(workshopId, orders);
+		return orders.stream()
+				.map(o -> WorkOrderSummaryResponse.from(o, covers.get(o.getVehicle().getId()))).toList();
 	}
 
 	private List<WorkOrderSummaryResponse> upcomingDeliveries(UUID workshopId) {
 		LocalDate until = LocalDate.now().plusDays(UPCOMING_DELIVERY_DAYS);
-		return workOrderRepository.findUpcomingDeliveries(workshopId, until, PageRequest.of(0, SHORT_LIST_SIZE))
-				.stream().map(WorkOrderSummaryResponse::from).toList();
+		List<WorkOrder> orders = workOrderRepository.findUpcomingDeliveries(workshopId, until,
+				PageRequest.of(0, SHORT_LIST_SIZE));
+		Map<UUID, String> covers = loadCoverMap(workshopId, orders);
+		return orders.stream()
+				.map(o -> WorkOrderSummaryResponse.from(o, covers.get(o.getVehicle().getId()))).toList();
+	}
+
+	private Map<UUID, String> loadCoverMap(UUID workshopId, List<WorkOrder> orders) {
+		if (orders.isEmpty()) {
+			return Map.of();
+		}
+		List<UUID> vehicleIds = orders.stream().map(o -> o.getVehicle().getId()).distinct().toList();
+		Map<UUID, String> map = new HashMap<>();
+		for (VehiclePhoto photo : vehiclePhotoRepository.findCoverPhotos(workshopId, vehicleIds)) {
+			map.putIfAbsent(photo.getVehicle().getId(), photo.getImageUrl());
+		}
+		return map;
 	}
 }

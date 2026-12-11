@@ -25,18 +25,23 @@ public record WorkOrderResponse(UUID id, Integer number, WorkOrderStatus status,
 		Set<WorkOrderStatus> allowedNextStatuses, boolean editable, QuoteStatus quoteStatus, String quoteStatusLabel,
 		String quoteRejectionReason,
 		UUID customerId, String customerName, UUID vehicleId, String vehiclePlate, String vehicleDescription,
+		String vehicleCoverPhotoUrl,
 		UUID assignedMechanicId, String assignedMechanicName, String reportedProblem, String diagnosis, String notes,
 		Integer mileage, List<WorkOrderItemResponse> items, BigDecimal partsTotal, BigDecimal servicesTotal,
 		BigDecimal discount, BigDecimal totalAmount, LocalDate estimatedDeliveryDate, LocalDateTime openedAt,
 		LocalDateTime approvedAt, LocalDateTime finishedAt, LocalDateTime deliveredAt, LocalDateTime canceledAt) {
 
 	public static WorkOrderResponse from(WorkOrder order, boolean editable) {
+		return from(order, editable, null);
+	}
+
+	public static WorkOrderResponse from(WorkOrder order, boolean editable, String vehicleCoverPhotoUrl) {
 		return new WorkOrderResponse(order.getId(), order.getNumber(), order.getStatus(), order.getStatus().getLabel(),
 				order.getStatus().allowedNextStatuses(), editable, order.getQuoteStatus(),
 				order.getQuoteStatus().getLabel(), order.getQuoteRejectionReason(),
 				order.getCustomer().getId(), order.getCustomer().getName(),
 				order.getVehicle().getId(), order.getVehicle().getPlate(),
-				order.getVehicle().getBrand() + " " + order.getVehicle().getModel(),
+				order.getVehicle().getBrand() + " " + order.getVehicle().getModel(), vehicleCoverPhotoUrl,
 				order.getAssignedMechanic() == null ? null : order.getAssignedMechanic().getId(),
 				order.getAssignedMechanic() == null ? null : order.getAssignedMechanic().getName(),
 				order.getReportedProblem(), order.getDiagnosis(), order.getNotes(), order.getMileage(),
