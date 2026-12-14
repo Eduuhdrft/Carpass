@@ -79,13 +79,18 @@ public class EmailServiceImpl implements EmailService {
 		log.info("Envio de e-mail ativo. Remetente: {}", from);
 	}
 
+	@Override
+	public boolean isDeliveryEnabled() {
+		return enabled && smtpUsername != null && !smtpUsername.isBlank();
+	}
+
 	@Async
 	@Override
 	public void sendWelcome(String to, String name, String workshopName) {
 		Context context = new Context();
 		context.setVariable("name", name);
 		context.setVariable("workshopName", workshopName);
-		send(to, "Bem-vindo ao CarPass", "email/welcome", context);
+		send(to, "Bem-vindo ao PhyPass — " + workshopName, "email/welcome", context);
 	}
 
 	@Async
@@ -95,28 +100,35 @@ public class EmailServiceImpl implements EmailService {
 		context.setVariable("name", name);
 		context.setVariable("resetLink", resetLink);
 		context.setVariable("validityMinutes", validityMinutes);
-		send(to, "Redefinicao de senha - CarPass", "email/password-reset", context);
+		send(to, "Redefinicao de senha - PhyPass", "email/password-reset", context);
 	}
 
 	@Async
 	@Override
-	public void sendAccountInvite(String to, String name, String workshopName, String setPasswordLink,
-			long validityMinutes) {
+	public void sendAccountInvite(String to, String name, String workshopName, String roleLabel, String temporaryPassword,
+			String loginLink, String setPasswordLink, long validityMinutes) {
 		Context context = new Context();
 		context.setVariable("name", name);
+		context.setVariable("loginEmail", to);
 		context.setVariable("workshopName", workshopName);
+		context.setVariable("roleLabel", roleLabel);
+		context.setVariable("temporaryPassword", temporaryPassword);
+		context.setVariable("loginLink", loginLink);
 		context.setVariable("setPasswordLink", setPasswordLink);
 		context.setVariable("validityMinutes", validityMinutes);
-		send(to, "Seu acesso ao CarPass", "email/account-invite", context);
+		send(to, "Seu acesso ao PhyPass — " + workshopName, "email/account-invite", context);
 	}
 
 	@Async
 	@Override
-	public void sendWorkshopAccessGranted(String to, String name, String workshopName) {
+	public void sendWorkshopAccessGranted(String to, String name, String workshopName, String roleLabel, String loginLink) {
 		Context context = new Context();
 		context.setVariable("name", name);
+		context.setVariable("loginEmail", to);
 		context.setVariable("workshopName", workshopName);
-		send(to, "Voce recebeu acesso a uma oficina no CarPass", "email/workshop-access-granted", context);
+		context.setVariable("roleLabel", roleLabel);
+		context.setVariable("loginLink", loginLink);
+		send(to, "Novo vinculo no PhyPass — " + workshopName, "email/workshop-access-granted", context);
 	}
 
 	@Async

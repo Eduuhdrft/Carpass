@@ -18,7 +18,7 @@ import com.carpass.service_api.domain.model.WorkshopMember;
  * </p>
  */
 public record UserResponse(UUID id, String firstName, String lastName, String fullName, String email, String phone,
-		Role role, String roleLabel, boolean active, UUID workshopId, String workshopName) {
+		Role role, String roleLabel, boolean active, boolean mustChangePassword, UUID workshopId, String workshopName) {
 
 	/** Sem vinculo: a pessoa esta autenticada, mas fora de qualquer oficina. */
 	public static UserResponse from(User user) {
@@ -29,6 +29,7 @@ public record UserResponse(UUID id, String firstName, String lastName, String fu
 		Role role = membership == null ? null : membership.getRole();
 		return new UserResponse(user.getId(), user.getFirstName(), user.getLastName(), user.getFullName(),
 				user.getEmail(), user.getPhone(), role, role == null ? null : role.getLabel(), user.isActive(),
+				user.isMustChangePassword(),
 				membership == null ? null : membership.getWorkshop().getId(),
 				membership == null ? null : membership.getWorkshop().getTradeName());
 	}

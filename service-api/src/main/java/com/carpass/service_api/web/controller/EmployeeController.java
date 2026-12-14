@@ -85,14 +85,23 @@ public class EmployeeController {
 	}
 
 	/**
-	 * Cria a conta de acesso do funcionario e dispara o e-mail de primeiro acesso.
-	 * A senha e definida pelo proprio funcionario, nunca por quem cadastra.
+	 * Cria a conta de acesso do funcionario, gera senha temporaria (quando conta nova)
+	 * e dispara o e-mail de primeiro acesso.
 	 */
 	@PostMapping("/{id}/access")
 	@PreAuthorize(RoleExpressions.MANAGEMENT)
 	public ResponseEntity<EmployeeResponse> grantAccess(@PathVariable UUID id,
 			@RequestBody @Valid GrantAccessRequest request) {
 		return ResponseEntity.ok(employeeService.grantSystemAccess(id, request));
+	}
+
+	/**
+	 * Gera nova senha temporaria e reenvia o convite para colaborador que ainda nao definiu a senha.
+	 */
+	@PostMapping("/{id}/access/resend")
+	@PreAuthorize(RoleExpressions.MANAGEMENT)
+	public ResponseEntity<EmployeeResponse> resendAccess(@PathVariable UUID id) {
+		return ResponseEntity.ok(employeeService.resendSystemAccess(id));
 	}
 
 	@PatchMapping("/{id}/status")

@@ -17,6 +17,7 @@ import com.carpass.service_api.security.CurrentUser;
 import com.carpass.service_api.security.PasswordResetTokenIssuer;
 import com.carpass.service_api.service.UserService;
 import com.carpass.service_api.web.dto.auth.ChangePasswordRequest;
+import com.carpass.service_api.web.dto.auth.FirstPasswordRequest;
 import com.carpass.service_api.web.dto.user.UpdateProfileRequest;
 import com.carpass.service_api.web.dto.user.UserResponse;
 
@@ -86,12 +87,35 @@ public class UserServiceImpl implements UserService {
 		}
 
 		user.setPassword(passwordEncoder.encode(request.newPassword()));
+		user.setMustChangePassword(false);
 		userRepository.save(user);
 
 		// Trocar a senha invalida qualquer link de redefinicao em aberto.
 		tokenIssuer.invalidateAll(user);
 
 		log.info("Senha alterada pelo proprio usuario: usuario={}", user.getId());
+	}
+
+	@Override
+	@Transactional
+	public UserResponse completeFirstPassword(FirstPasswordRequest request) {
+		User user = loadCurrent();
+
+		if (!user.isMustChangePassword()) {
+			throw new BusinessException("Esta conta nao esta pendente de definicao inicial de senha.");
+		}
+		if (passwordEncoder.matches(request.newPassword(), user.getPassword())) {
+			throw new BusinessException("Escolha uma senha definitiva diferente da senha temporaria.");
+		}
+
+		user.setPassword(passwordEncoder.encode(request.newPassword()));
+		user.setMustChangePassword(false);
+		userRepository.save(user);
+
+		tokenIssuer.invalidateAll(user);
+
+		log.info("Senha definitiva cadastrada no primeiro acesso: usuario={}", user.getId());
+		return UserResponse.from(user, currentMembership());
 	}
 
 	/** Recarrega o usuario do banco para trabalhar sempre com uma entidade gerenciada. */

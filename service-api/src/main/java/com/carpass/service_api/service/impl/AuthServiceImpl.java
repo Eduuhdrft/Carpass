@@ -225,6 +225,7 @@ public class AuthServiceImpl implements AuthService {
 		user.setPassword(passwordEncoder.encode(request.newPassword()));
 		// Uma conta que define a senha pelo link de primeiro acesso passa a valer.
 		user.setActive(true);
+		user.setMustChangePassword(false);
 		userRepository.save(user);
 
 		tokenIssuer.markUsed(token);

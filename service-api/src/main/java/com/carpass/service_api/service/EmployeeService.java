@@ -30,7 +30,12 @@ public interface EmployeeService {
 	EmployeeResponse changeStatus(UUID id, boolean active);
 
 	/**
-	 * Cria a conta de acesso do funcionario e envia o link de primeiro acesso.
+	 * Cria a conta de acesso do funcionario e envia as credenciais temporarias por e-mail.
 	 */
 	EmployeeResponse grantSystemAccess(UUID id, GrantAccessRequest request);
+
+	/**
+	 * Gera nova senha temporaria e reenvia o convite para colaborador que ainda nao fez o 1o acesso.
+	 */
+	EmployeeResponse resendSystemAccess(UUID id);
 }

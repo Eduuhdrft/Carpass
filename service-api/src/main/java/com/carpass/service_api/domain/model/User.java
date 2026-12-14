@@ -70,6 +70,10 @@ public class User extends BaseEntity {
 	@Column(name = "platform_admin", nullable = false)
 	private boolean platformAdmin;
 
+	/** Obriga o colaborador a cadastrar sua senha definitiva logo apos o 1o login com senha temporaria. */
+	@Column(name = "must_change_password", nullable = false)
+	private boolean mustChangePassword;
+
 	public User() {
 		// construtor sem argumentos exigido pelo JPA
 	}
@@ -128,6 +132,14 @@ public class User extends BaseEntity {
 
 	public void setPlatformAdmin(boolean platformAdmin) {
 		this.platformAdmin = platformAdmin;
+	}
+
+	public boolean isMustChangePassword() {
+		return mustChangePassword;
+	}
+
+	public void setMustChangePassword(boolean mustChangePassword) {
+		this.mustChangePassword = mustChangePassword;
 	}
 
 	/** Nome completo do usuario, sem espacos sobrando quando nao ha sobrenome. */

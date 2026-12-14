@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.carpass.service_api.service.UserService;
 import com.carpass.service_api.web.dto.auth.ChangePasswordRequest;
+import com.carpass.service_api.web.dto.auth.FirstPasswordRequest;
 import com.carpass.service_api.web.dto.user.UpdateProfileRequest;
 import com.carpass.service_api.web.dto.user.UserResponse;
 
@@ -46,5 +47,10 @@ public class MeController {
 	public ResponseEntity<Void> changePassword(@RequestBody @Valid ChangePasswordRequest request) {
 		userService.changePassword(request);
 		return ResponseEntity.noContent().build();
+	}
+
+	@PatchMapping("/first-password")
+	public ResponseEntity<UserResponse> completeFirstPassword(@RequestBody @Valid FirstPasswordRequest request) {
+		return ResponseEntity.ok(userService.completeFirstPassword(request));
 	}
 }

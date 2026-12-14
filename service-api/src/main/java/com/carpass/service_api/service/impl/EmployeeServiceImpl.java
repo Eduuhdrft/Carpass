@@ -1,5 +1,6 @@
 package com.carpass.service_api.service.impl;
 
+import java.security.SecureRandom;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,6 +12,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.carpass.service_api.config.SecurityProperties;
 import com.carpass.service_api.domain.enums.Role;
 import com.carpass.service_api.domain.model.Employee;
 import com.carpass.service_api.domain.model.User;
@@ -42,15 +44,18 @@ import com.carpass.service_api.web.dto.employee.GrantAccessRequest;
  * <li>Ninguem pode criar um {@code SYSTEM_ADMIN} por aqui. Esse papel pertence a
  * administracao da plataforma, nao a oficina, e permitir isso seria uma escalada
  * de privilegio.</li>
- * <li>A conta de acesso nasce sem senha utilizavel. O funcionario define a dele
- * pelo link de primeiro acesso, entao nem o gerente que criou o cadastro chega a
- * conhecer a senha de outra pessoa.</li>
+ * <li>Para contas novas, o servidor gera uma senha temporaria segura (e marca
+ * {@code mustChangePassword = true}) para que nem o gerente escolha senhas fracas,
+ * e o colaborador define a senha definitiva obrigatoriamente ao entrar.</li>
  * </ul>
  */
 @Service
 public class EmployeeServiceImpl implements EmployeeService {
 
 	private static final Logger log = LoggerFactory.getLogger(EmployeeServiceImpl.class);
+	private static final SecureRandom RANDOM = new SecureRandom();
+	private static final String TEMP_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+	private static final String TEMP_DIGITS = "23456789";
 
 	private final EmployeeRepository employeeRepository;
 	private final UserRepository userRepository;
@@ -60,11 +65,12 @@ public class EmployeeServiceImpl implements EmployeeService {
 	private final PasswordEncoder passwordEncoder;
 	private final EmailService emailService;
 	private final CurrentUser currentUser;
+	private final SecurityProperties securityProperties;
 
 	public EmployeeServiceImpl(EmployeeRepository employeeRepository, UserRepository userRepository,
 			WorkshopRepository workshopRepository, WorkshopMemberRepository memberRepository,
 			PasswordResetTokenIssuer tokenIssuer, PasswordEncoder passwordEncoder, EmailService emailService,
-			CurrentUser currentUser) {
+			CurrentUser currentUser, SecurityProperties securityProperties) {
 		this.employeeRepository = employeeRepository;
 		this.userRepository = userRepository;
 		this.workshopRepository = workshopRepository;
@@ -73,6 +79,7 @@ public class EmployeeServiceImpl implements EmployeeService {
 		this.passwordEncoder = passwordEncoder;
 		this.emailService = emailService;
 		this.currentUser = currentUser;
+		this.securityProperties = securityProperties;
 	}
 
 	@Override
@@ -236,6 +243,9 @@ public class EmployeeServiceImpl implements EmployeeService {
 		Employee employee = load(id);
 		String email = request.email().trim().toLowerCase();
 
+		if (!employee.isActive()) {
+			throw new BusinessException("Reative o funcionario antes de conceder acesso ao sistema.");
+		}
 		if (employee.getUser() != null) {
 			throw new ConflictException("Este funcionario ja possui uma conta de acesso.");
 		}
@@ -244,11 +254,26 @@ public class EmployeeServiceImpl implements EmployeeService {
 		Workshop workshop = workshopRepository.getReferenceById(workshopId);
 		Optional<User> existente = userRepository.findByEmailIgnoreCase(email);
 
-		User account = existente.orElseGet(() -> criarContaPorConvite(employee, email));
 		boolean contaNova = existente.isEmpty();
+		String tempPassword = null;
+		User account;
 
-		if (!contaNova && memberRepository.existsByUserIdAndWorkshopIdAndActiveTrue(account.getId(), workshopId)) {
-			throw new ConflictException("Esta pessoa ja tem acesso a esta oficina.");
+		if (contaNova) {
+			tempPassword = generateTemporaryPassword();
+			account = criarContaPorConvite(employee, email, tempPassword);
+		} else {
+			account = existente.get();
+			if (memberRepository.existsByUserIdAndWorkshopIdAndActiveTrue(account.getId(), workshopId)) {
+				throw new ConflictException("Esta pessoa ja tem acesso a esta oficina.");
+			}
+			// Conta criada anteriormente via convite antigo que nunca chegou a ser ativada
+			if (!account.isActive()) {
+				tempPassword = generateTemporaryPassword();
+				account.setPassword(passwordEncoder.encode(tempPassword));
+				account.setActive(true);
+				account.setMustChangePassword(true);
+				account = userRepository.save(account);
+			}
 		}
 
 		// Recontratar reativa o vinculo antigo em vez de criar um segundo: a
@@ -266,30 +291,86 @@ public class EmployeeServiceImpl implements EmployeeService {
 		employee.setEmail(email);
 		employeeRepository.save(employee);
 
-		if (contaNova) {
+		String loginLink = buildLoginUrl();
+		if (tempPassword != null) {
 			String rawToken = tokenIssuer.issue(account);
-			emailService.sendAccountInvite(email, account.getFirstName(), workshop.getTradeName(),
-					tokenIssuer.buildLink(rawToken), tokenIssuer.getValidityMinutes());
+			emailService.sendAccountInvite(email, account.getFullName(), workshop.getTradeName(),
+					employee.getRole().getLabel(), tempPassword, loginLink, tokenIssuer.buildLink(rawToken),
+					tokenIssuer.getValidityMinutes());
 		} else {
-			emailService.sendWorkshopAccessGranted(email, account.getFirstName(), workshop.getTradeName());
+			emailService.sendWorkshopAccessGranted(email, account.getFullName(), workshop.getTradeName(),
+					employee.getRole().getLabel(), loginLink);
 		}
 
 		log.info("Acesso concedido: funcionario={} conta={} oficina={} contaNova={}", id, account.getId(), workshopId,
 				contaNova);
-		return EmployeeResponse.from(employee);
+		return EmployeeResponse.withAccessDelivery(employee, tempPassword, emailService.isDeliveryEnabled());
 	}
 
-	/** Conta que ainda nao existe: nasce inativa e so vale quando a senha for definida. */
-	private User criarContaPorConvite(Employee employee, String email) {
+	@Override
+	@Transactional
+	public EmployeeResponse resendSystemAccess(UUID id) {
+		UUID workshopId = currentUser.requireWorkshopId();
+		Employee employee = load(id);
+
+		if (!employee.isActive()) {
+			throw new BusinessException("Reative o funcionario antes de reenviar o acesso.");
+		}
+		User account = employee.getUser();
+		if (account == null) {
+			throw new BusinessException("Este funcionario ainda nao possui conta de acesso configurada.");
+		}
+		if (!account.isMustChangePassword()) {
+			throw new BusinessException(
+					"Este colaborador ja definiu a senha definitiva. Caso tenha esquecido, ele pode usar 'Esqueci minha senha' na tela de login.");
+		}
+
+		Workshop workshop = workshopRepository.getReferenceById(workshopId);
+		String tempPassword = generateTemporaryPassword();
+		account.setPassword(passwordEncoder.encode(tempPassword));
+		account.setActive(true);
+		account.setMustChangePassword(true);
+		userRepository.save(account);
+
+		String rawToken = tokenIssuer.issue(account);
+		emailService.sendAccountInvite(account.getEmail(), account.getFullName(), workshop.getTradeName(),
+				employee.getRole().getLabel(), tempPassword, buildLoginUrl(), tokenIssuer.buildLink(rawToken),
+				tokenIssuer.getValidityMinutes());
+
+		log.info("Nova senha temporaria gerada e reenviada: funcionario={} oficina={}", id, workshopId);
+		return EmployeeResponse.withAccessDelivery(employee, tempPassword, emailService.isDeliveryEnabled());
+	}
+
+	/** Conta nova criada por convite: ja nasce ativa com senha temporaria para troca obrigatoria no 1o login. */
+	private User criarContaPorConvite(Employee employee, String email, String temporaryPassword) {
 		User account = new User();
 		account.setFirstName(firstNameOf(employee.getName()));
 		account.setLastName(lastNameOf(employee.getName()));
 		account.setEmail(email);
-		// Senha aleatoria e descartada: so vale o que o funcionario definir pelo link.
-		account.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
+		account.setPassword(passwordEncoder.encode(temporaryPassword));
 		account.setPhone(employee.getPhone());
-		account.setActive(false);
+		account.setActive(true);
+		account.setMustChangePassword(true);
 		return userRepository.save(account);
+	}
+
+	private String generateTemporaryPassword() {
+		char[] chars = new char[8];
+		for (int i = 0; i < 4; i++) {
+			chars[i] = TEMP_LETTERS.charAt(RANDOM.nextInt(TEMP_LETTERS.length()));
+			chars[i + 4] = TEMP_DIGITS.charAt(RANDOM.nextInt(TEMP_DIGITS.length()));
+		}
+		for (int i = chars.length - 1; i > 0; i--) {
+			int j = RANDOM.nextInt(i + 1);
+			char tmp = chars[i];
+			chars[i] = chars[j];
+			chars[j] = tmp;
+		}
+		return "Phy-" + new String(chars);
+	}
+
+	private String buildLoginUrl() {
+		return securityProperties.getFrontendBaseUrl().replaceAll("/+$", "") + "/entrar";
 	}
 
 	// -------------------------------------------------------------- apoio

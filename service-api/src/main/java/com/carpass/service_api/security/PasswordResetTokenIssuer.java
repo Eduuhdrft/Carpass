@@ -85,7 +85,7 @@ public class PasswordResetTokenIssuer {
 
 	/** Monta o link que vai no e-mail. */
 	public String buildLink(String rawToken) {
-		return securityProperties.getFrontendBaseUrl() + "/definir-senha?token=" + rawToken;
+		return securityProperties.getFrontendBaseUrl().replaceAll("/+$", "") + "/definir-senha?token=" + rawToken;
 	}
 
 	public long getValidityMinutes() {
