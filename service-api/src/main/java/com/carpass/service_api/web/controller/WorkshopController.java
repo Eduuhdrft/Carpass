@@ -1,6 +1,7 @@
 package com.carpass.service_api.web.controller;
 
 import java.net.URI;
+import java.util.List;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -12,10 +13,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.carpass.service_api.security.RoleExpressions;
 import com.carpass.service_api.service.WorkshopService;
 import com.carpass.service_api.web.dto.workshop.CreateWorkshopRequest;
 import com.carpass.service_api.web.dto.workshop.FinanceAccessRequest;
 import com.carpass.service_api.web.dto.workshop.UpdateWorkshopRequest;
+import com.carpass.service_api.web.dto.workshop.WorkshopProfileOption;
 import com.carpass.service_api.web.dto.workshop.WorkshopResponse;
 
 import jakarta.validation.Valid;
@@ -84,5 +87,12 @@ public class WorkshopController {
 	@PreAuthorize("hasRole('OWNER')")
 	public ResponseEntity<WorkshopResponse> updateFinanceAccess(@RequestBody @Valid FinanceAccessRequest request) {
 		return ResponseEntity.ok(workshopService.updateFinanceAccess(request.managerCanSeeFinance()));
+	}
+
+	/** Lista perfis ativos da oficina para exibicao no menu de troca rapida de conta. */
+	@GetMapping("/profiles")
+	@PreAuthorize(RoleExpressions.ANY_STAFF)
+	public ResponseEntity<List<WorkshopProfileOption>> listProfiles() {
+		return ResponseEntity.ok(workshopService.listCurrentWorkshopProfiles());
 	}
 }

@@ -1,12 +1,14 @@
 package com.carpass.service_api.service;
 
 import java.time.Instant;
+import java.util.List;
 
 import com.carpass.service_api.domain.enums.WorkshopStatus;
 import com.carpass.service_api.domain.model.User;
 import com.carpass.service_api.domain.model.WorkshopMember;
 import com.carpass.service_api.web.dto.workshop.CreateWorkshopRequest;
 import com.carpass.service_api.web.dto.workshop.UpdateWorkshopRequest;
+import com.carpass.service_api.web.dto.workshop.WorkshopProfileOption;
 import com.carpass.service_api.web.dto.workshop.WorkshopResponse;
 
 /**
@@ -57,4 +59,7 @@ public interface WorkshopService {
 	 * </p>
 	 */
 	WorkshopResponse updateFinanceAccess(boolean managerCanSeeFinance);
+
+	/** Lista todos os perfis ativos com acesso ao sistema dentro da oficina atual. */
+	List<WorkshopProfileOption> listCurrentWorkshopProfiles();
 }

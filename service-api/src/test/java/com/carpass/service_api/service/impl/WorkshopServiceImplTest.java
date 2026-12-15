@@ -150,6 +150,45 @@ class WorkshopServiceImplTest {
 				.hasMessageContaining("400 KB");
 	}
 
+	@Test
+	@DisplayName("lista perfis da oficina ordenados por papel e marca o usuario atual")
+	void listCurrentWorkshopProfilesSortsByRoleAndMarksCurrent() {
+		UUID currentUserId = UUID.randomUUID();
+		UUID ownerId = UUID.randomUUID();
+		when(currentUser.requireId()).thenReturn(currentUserId);
+
+		com.carpass.service_api.domain.model.User mechUser = new com.carpass.service_api.domain.model.User();
+		mechUser.setId(currentUserId);
+		mechUser.setFirstName("Lucas");
+		mechUser.setLastName("Ferreira");
+		mechUser.setEmail("lucas@phypass.com.br");
+
+		com.carpass.service_api.domain.model.User ownerUser = new com.carpass.service_api.domain.model.User();
+		ownerUser.setId(ownerId);
+		ownerUser.setFirstName("Eduardo");
+		ownerUser.setLastName("Teste");
+		ownerUser.setEmail("teste@phypass.com.br");
+
+		com.carpass.service_api.domain.model.WorkshopMember mechMember = new com.carpass.service_api.domain.model.WorkshopMember();
+		mechMember.setUser(mechUser);
+		mechMember.setRole(com.carpass.service_api.domain.enums.Role.MECHANIC);
+
+		com.carpass.service_api.domain.model.WorkshopMember ownerMember = new com.carpass.service_api.domain.model.WorkshopMember();
+		ownerMember.setUser(ownerUser);
+		ownerMember.setRole(com.carpass.service_api.domain.enums.Role.OWNER);
+
+		when(memberRepository.findActiveByWorkshopWithUser(OFICINA))
+				.thenReturn(java.util.List.of(mechMember, ownerMember));
+
+		var profiles = service.listCurrentWorkshopProfiles();
+
+		assertThat(profiles).hasSize(2);
+		assertThat(profiles.get(0).fullName()).isEqualTo("Eduardo Teste");
+		assertThat(profiles.get(0).current()).isFalse();
+		assertThat(profiles.get(1).fullName()).isEqualTo("Lucas Ferreira");
+		assertThat(profiles.get(1).current()).isTrue();
+	}
+
 	private Workshop darOficina() {
 		Workshop oficina = new Workshop();
 		oficina.setTradeName("Oficina de Teste");

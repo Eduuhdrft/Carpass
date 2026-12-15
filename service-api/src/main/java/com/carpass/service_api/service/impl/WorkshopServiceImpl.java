@@ -3,7 +3,9 @@ package com.carpass.service_api.service.impl;
 import java.text.Normalizer;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -30,6 +32,7 @@ import com.carpass.service_api.service.PartTypeService;
 import com.carpass.service_api.service.WorkshopService;
 import com.carpass.service_api.web.dto.workshop.CreateWorkshopRequest;
 import com.carpass.service_api.web.dto.workshop.UpdateWorkshopRequest;
+import com.carpass.service_api.web.dto.workshop.WorkshopProfileOption;
 import com.carpass.service_api.web.dto.workshop.WorkshopResponse;
 
 /**
@@ -205,6 +208,29 @@ public class WorkshopServiceImpl implements WorkshopService {
 		log.info("Acesso do gerente ao financeiro alterado: oficina={} permitido={}", workshop.getId(),
 				managerCanSeeFinance);
 		return WorkshopResponse.from(workshop);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<WorkshopProfileOption> listCurrentWorkshopProfiles() {
+		UUID workshopId = currentUser.requireWorkshopId();
+		UUID currentUserId = currentUser.requireId();
+		return memberRepository.findActiveByWorkshopWithUser(workshopId).stream()
+				.sorted(java.util.Comparator
+						.comparingInt((WorkshopMember m) -> roleRank(m.getRole()))
+						.thenComparing(m -> m.getUser().getFullName(), String.CASE_INSENSITIVE_ORDER))
+				.map(member -> WorkshopProfileOption.from(member, currentUserId))
+				.toList();
+	}
+
+	private int roleRank(Role role) {
+		return switch (role) {
+			case OWNER -> 1;
+			case MANAGER -> 2;
+			case RECEPTIONIST -> 3;
+			case MECHANIC -> 4;
+			default -> 5;
+		};
 	}
 
 	/**

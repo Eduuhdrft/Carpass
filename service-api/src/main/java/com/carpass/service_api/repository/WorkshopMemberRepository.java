@@ -76,4 +76,18 @@ public interface WorkshopMemberRepository extends JpaRepository<WorkshopMember, 
 
 	/** O vinculo daquele usuario, para a tela de equipe conferir o que ja existe. */
 	boolean existsByUserIdAndWorkshopIdAndActiveTrue(UUID userId, UUID workshopId);
+
+	/**
+	 * Todos os perfis ativos da oficina (proprietario, gerentes, atendentes e mecanicos)
+	 * ordenados por hierarquia e nome, para o menu de troca rapida.
+	 */
+	@Query("""
+			select m from WorkshopMember m
+			join fetch m.user u
+			where m.workshop.id = :workshopId
+			  and m.active = true
+			  and u.active = true
+			order by m.createdAt asc
+			""")
+	List<WorkshopMember> findActiveByWorkshopWithUser(@Param("workshopId") UUID workshopId);
 }
