@@ -29,6 +29,7 @@ import com.carpass.service_api.repository.projection.MonthlyAmount;
 import com.carpass.service_api.security.CurrentUser;
 import com.carpass.service_api.security.FinanceAccess;
 import com.carpass.service_api.service.FinanceService;
+import com.carpass.service_api.service.FixedExpenseService;
 import com.carpass.service_api.web.dto.finance.AnnualFinanceResponse;
 import com.carpass.service_api.web.dto.finance.CategoryExpense;
 import com.carpass.service_api.web.dto.finance.FinancePeriodsResponse;
@@ -84,24 +85,28 @@ public class FinanceServiceImpl implements FinanceService {
 	private final WorkOrderRepository workOrderRepository;
 	private final CounterSaleRepository counterSaleRepository;
 	private final ExpenseRepository expenseRepository;
+	private final FixedExpenseService fixedExpenseService;
 	private final FinanceAccess financeAccess;
 	private final CurrentUser currentUser;
 
 	public FinanceServiceImpl(WorkOrderRepository workOrderRepository, CounterSaleRepository counterSaleRepository,
-			ExpenseRepository expenseRepository, FinanceAccess financeAccess, CurrentUser currentUser) {
+			ExpenseRepository expenseRepository, FixedExpenseService fixedExpenseService, FinanceAccess financeAccess,
+			CurrentUser currentUser) {
 		this.workOrderRepository = workOrderRepository;
 		this.counterSaleRepository = counterSaleRepository;
 		this.expenseRepository = expenseRepository;
+		this.fixedExpenseService = fixedExpenseService;
 		this.financeAccess = financeAccess;
 		this.currentUser = currentUser;
 	}
 
 	// ------------------------------------------------------------- mensal
 	@Override
-	@Transactional(readOnly = true)
+	@Transactional
 	public MonthlyFinanceResponse monthly(int year, int month) {
 		financeAccess.requireView();
 		UUID workshopId = currentUser.requireWorkshopId();
+		fixedExpenseService.ensureCurrentMonthSynced(workshopId);
 
 		YearMonth escolhido = parse(year, month);
 		YearMonth inicioDaJanela = escolhido.minusMonths(RECENT_MONTHS - 1L);
@@ -130,10 +135,11 @@ public class FinanceServiceImpl implements FinanceService {
 
 	// -------------------------------------------------------------- anual
 	@Override
-	@Transactional(readOnly = true)
+	@Transactional
 	public AnnualFinanceResponse annual(int year) {
 		financeAccess.requireView();
 		UUID workshopId = currentUser.requireWorkshopId();
+		fixedExpenseService.ensureCurrentMonthSynced(workshopId);
 
 		int ano = validarAno(year);
 		YearMonth janeiro = YearMonth.of(ano, 1);
@@ -174,10 +180,11 @@ public class FinanceServiceImpl implements FinanceService {
 
 	// ------------------------------------------------------------ periodos
 	@Override
-	@Transactional(readOnly = true)
+	@Transactional
 	public FinancePeriodsResponse periods() {
 		financeAccess.requireView();
 		UUID workshopId = currentUser.requireWorkshopId();
+		fixedExpenseService.ensureCurrentMonthSynced(workshopId);
 
 		YearMonth agora = YearMonth.now();
 

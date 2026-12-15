@@ -30,6 +30,7 @@ import com.carpass.service_api.repository.projection.CategoryAmount;
 import com.carpass.service_api.repository.projection.MonthlyAmount;
 import com.carpass.service_api.security.CurrentUser;
 import com.carpass.service_api.security.FinanceAccess;
+import com.carpass.service_api.service.FixedExpenseService;
 import com.carpass.service_api.web.dto.finance.AnnualFinanceResponse;
 import com.carpass.service_api.web.dto.finance.MonthlyFinanceResponse;
 
@@ -57,6 +58,9 @@ class FinanceServiceImplTest {
 	private ExpenseRepository expenseRepository;
 
 	@Mock
+	private FixedExpenseService fixedExpenseService;
+
+	@Mock
 	private FinanceAccess financeAccess;
 
 	@Mock
@@ -66,8 +70,8 @@ class FinanceServiceImplTest {
 
 	@BeforeEach
 	void setUp() {
-		service = new FinanceServiceImpl(workOrderRepository, counterSaleRepository, expenseRepository, financeAccess,
-				currentUser);
+		service = new FinanceServiceImpl(workOrderRepository, counterSaleRepository, expenseRepository,
+				fixedExpenseService, financeAccess, currentUser);
 		lenient().when(currentUser.requireWorkshopId()).thenReturn(OFICINA);
 	}
 

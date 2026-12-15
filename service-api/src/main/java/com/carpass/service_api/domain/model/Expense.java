@@ -71,6 +71,13 @@ public class Expense extends BaseEntity {
 	@JoinColumn(name = "created_by_id")
 	private User createdBy;
 
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "fixed_expense_id")
+	private FixedExpense fixedExpense;
+
+	@Column(name = "competence_month", length = 7)
+	private String competenceMonth;
+
 	public Expense() {
 		// construtor sem argumentos exigido pelo JPA
 	}
@@ -129,5 +136,21 @@ public class Expense extends BaseEntity {
 
 	public void setCreatedBy(User createdBy) {
 		this.createdBy = createdBy;
+	}
+
+	public FixedExpense getFixedExpense() {
+		return fixedExpense;
+	}
+
+	public void setFixedExpense(FixedExpense fixedExpense) {
+		this.fixedExpense = fixedExpense;
+	}
+
+	public String getCompetenceMonth() {
+		return competenceMonth;
+	}
+
+	public void setCompetenceMonth(String competenceMonth) {
+		this.competenceMonth = competenceMonth;
 	}
 }

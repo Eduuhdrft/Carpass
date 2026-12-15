@@ -31,10 +31,12 @@ import com.carpass.service_api.exception.ForbiddenOperationException;
 import com.carpass.service_api.exception.ResourceNotFoundException;
 import com.carpass.service_api.repository.ExpenseCategoryRepository;
 import com.carpass.service_api.repository.ExpenseRepository;
+import com.carpass.service_api.repository.FixedExpenseWaiverRepository;
 import com.carpass.service_api.repository.UserRepository;
 import com.carpass.service_api.repository.WorkshopRepository;
 import com.carpass.service_api.security.CurrentUser;
 import com.carpass.service_api.security.FinanceAccess;
+import com.carpass.service_api.service.FixedExpenseService;
 import com.carpass.service_api.web.dto.expense.ExpenseRequest;
 
 /**
@@ -60,10 +62,16 @@ class ExpenseServiceImplTest {
 	private ExpenseCategoryRepository categoryRepository;
 
 	@Mock
+	private FixedExpenseWaiverRepository waiverRepository;
+
+	@Mock
 	private WorkshopRepository workshopRepository;
 
 	@Mock
 	private UserRepository userRepository;
+
+	@Mock
+	private FixedExpenseService fixedExpenseService;
 
 	@Mock
 	private FinanceAccess financeAccess;
@@ -75,8 +83,8 @@ class ExpenseServiceImplTest {
 
 	@BeforeEach
 	void setUp() {
-		service = new ExpenseServiceImpl(expenseRepository, categoryRepository, workshopRepository,
-				userRepository, financeAccess, currentUser);
+		service = new ExpenseServiceImpl(expenseRepository, categoryRepository, waiverRepository, workshopRepository,
+				userRepository, fixedExpenseService, financeAccess, currentUser);
 		lenient().when(currentUser.requireWorkshopId()).thenReturn(OFICINA);
 		lenient().when(currentUser.requireId()).thenReturn(USUARIO);
 	}

@@ -11,6 +11,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -91,4 +92,13 @@ public interface ExpenseRepository
 			order by year(e.expenseDate) desc
 			""")
 	List<Integer> findYearsWithExpenses(@Param("workshopId") UUID workshopId);
+
+	List<Expense> findByWorkshopIdAndCompetenceMonthAndFixedExpenseIsNotNull(UUID workshopId, String competenceMonth);
+
+	Optional<Expense> findByWorkshopIdAndFixedExpenseIdAndCompetenceMonth(UUID workshopId, UUID fixedExpenseId,
+			String competenceMonth);
+
+	@Modifying
+	@Query("update Expense e set e.fixedExpense = null where e.fixedExpense.id = :fixedExpenseId")
+	void detachFixedExpense(@Param("fixedExpenseId") UUID fixedExpenseId);
 }

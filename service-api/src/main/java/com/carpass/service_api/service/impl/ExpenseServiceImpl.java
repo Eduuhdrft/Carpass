@@ -18,12 +18,14 @@ import org.springframework.transaction.annotation.Transactional;
 import com.carpass.service_api.domain.DefaultExpenseCategories;
 import com.carpass.service_api.domain.model.Expense;
 import com.carpass.service_api.domain.model.ExpenseCategory;
+import com.carpass.service_api.domain.model.FixedExpenseWaiver;
 import com.carpass.service_api.domain.model.Workshop;
 import com.carpass.service_api.exception.BusinessException;
 import com.carpass.service_api.exception.ConflictException;
 import com.carpass.service_api.exception.ResourceNotFoundException;
 import com.carpass.service_api.repository.ExpenseCategoryRepository;
 import com.carpass.service_api.repository.ExpenseRepository;
+import com.carpass.service_api.repository.FixedExpenseWaiverRepository;
 import com.carpass.service_api.repository.UserRepository;
 import com.carpass.service_api.repository.WorkshopRepository;
 import com.carpass.service_api.repository.spec.ExpenseCategorySpecifications;
@@ -31,6 +33,7 @@ import com.carpass.service_api.repository.spec.ExpenseSpecifications;
 import com.carpass.service_api.security.CurrentUser;
 import com.carpass.service_api.security.FinanceAccess;
 import com.carpass.service_api.service.ExpenseService;
+import com.carpass.service_api.service.FixedExpenseService;
 import com.carpass.service_api.web.dto.common.PageResponse;
 import com.carpass.service_api.web.dto.expense.ExpenseCategoryRequest;
 import com.carpass.service_api.web.dto.expense.ExpenseCategoryResponse;
@@ -65,36 +68,43 @@ public class ExpenseServiceImpl implements ExpenseService {
 
 	private final ExpenseRepository expenseRepository;
 	private final ExpenseCategoryRepository categoryRepository;
+	private final FixedExpenseWaiverRepository waiverRepository;
 	private final WorkshopRepository workshopRepository;
 	private final UserRepository userRepository;
+	private final FixedExpenseService fixedExpenseService;
 	private final FinanceAccess financeAccess;
 	private final CurrentUser currentUser;
 
 	public ExpenseServiceImpl(ExpenseRepository expenseRepository, ExpenseCategoryRepository categoryRepository,
-			WorkshopRepository workshopRepository, UserRepository userRepository, FinanceAccess financeAccess,
+			FixedExpenseWaiverRepository waiverRepository, WorkshopRepository workshopRepository,
+			UserRepository userRepository, FixedExpenseService fixedExpenseService, FinanceAccess financeAccess,
 			CurrentUser currentUser) {
 		this.expenseRepository = expenseRepository;
 		this.categoryRepository = categoryRepository;
+		this.waiverRepository = waiverRepository;
 		this.workshopRepository = workshopRepository;
 		this.userRepository = userRepository;
+		this.fixedExpenseService = fixedExpenseService;
 		this.financeAccess = financeAccess;
 		this.currentUser = currentUser;
 	}
 
 	// --------------------------------------------------------- despesas
 	@Override
-	@Transactional(readOnly = true)
+	@Transactional
 	public PageResponse<ExpenseResponse> search(String term, UUID categoryId, LocalDate from, LocalDate to,
 			Pageable pageable) {
 		financeAccess.requireView();
+		fixedExpenseService.ensureCurrentMonthSynced(currentUser.requireWorkshopId());
 		return PageResponse.from(expenseRepository.findAll(spec(term, categoryId, from, to), pageable),
 				ExpenseResponse::from);
 	}
 
 	@Override
-	@Transactional(readOnly = true)
+	@Transactional
 	public BigDecimal total(String term, UUID categoryId, LocalDate from, LocalDate to) {
 		financeAccess.requireView();
+		fixedExpenseService.ensureCurrentMonthSynced(currentUser.requireWorkshopId());
 
 		// A soma corre no banco, sobre a mesma Specification da listagem. Somar a
 		// pagina recebida daria um total que muda ao virar de pagina; carregar
@@ -149,10 +159,25 @@ public class ExpenseServiceImpl implements ExpenseService {
 		financeAccess.requireManage();
 
 		Expense expense = load(id);
+		UUID workshopId = currentUser.requireWorkshopId();
+		if (expense.getFixedExpense() != null && expense.getCompetenceMonth() != null) {
+			UUID fixedId = expense.getFixedExpense().getId();
+			String monthKey = expense.getCompetenceMonth();
+			if (waiverRepository.findByWorkshopIdAndFixedExpenseIdAndCompetenceMonth(workshopId, fixedId, monthKey)
+					.isEmpty()) {
+				FixedExpenseWaiver waiver = new FixedExpenseWaiver();
+				waiver.setWorkshop(expense.getWorkshop());
+				waiver.setFixedExpense(expense.getFixedExpense());
+				waiver.setCompetenceMonth(monthKey);
+				waiver.setReason("Removido manualmente nas despesas");
+				waiver.setCreatedBy(userRepository.getReferenceById(currentUser.requireId()));
+				waiverRepository.save(waiver);
+			}
+		}
 		expenseRepository.delete(expense);
 
 		log.info("Despesa excluida: despesa={} oficina={} usuario={} valor={}", id,
-				currentUser.requireWorkshopId(), currentUser.requireId(), expense.getAmount());
+				workshopId, currentUser.requireId(), expense.getAmount());
 	}
 
 	// ------------------------------------------------------- categorias

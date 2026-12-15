@@ -17,13 +17,15 @@ import com.carpass.service_api.domain.model.User;
  */
 public record ExpenseResponse(UUID id, String description, BigDecimal amount, LocalDate expenseDate,
 		UUID categoryId, String categoryName, String notes, UUID createdById, String createdBy,
-		LocalDateTime createdAt) {
+		UUID fixedExpenseId, String competenceMonth, LocalDateTime createdAt) {
 
 	public static ExpenseResponse from(Expense expense) {
 		User author = expense.getCreatedBy();
 		return new ExpenseResponse(expense.getId(), expense.getDescription(), expense.getAmount(),
 				expense.getExpenseDate(), expense.getCategory().getId(), expense.getCategory().getName(),
 				expense.getNotes(), author == null ? null : author.getId(),
-				author == null ? null : author.getFullName(), expense.getCreatedAt());
+				author == null ? null : author.getFullName(),
+				expense.getFixedExpense() == null ? null : expense.getFixedExpense().getId(),
+				expense.getCompetenceMonth(), expense.getCreatedAt());
 	}
 }
