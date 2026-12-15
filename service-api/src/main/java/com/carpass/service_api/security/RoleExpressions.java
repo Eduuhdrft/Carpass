@@ -13,10 +13,10 @@ public final class RoleExpressions {
 	/** Decisoes administrativas da oficina: equipe, catalogo, estoque e cadastro da oficina. */
 	public static final String MANAGEMENT = "hasAnyRole('OWNER', 'MANAGER')";
 
-	/** Operacao do balcao: clientes, veiculos e ordens de servico. */
-	public static final String FRONT_DESK = "hasAnyRole('OWNER', 'MANAGER', 'RECEPTIONIST')";
+	/** Operacao do balcao e atendimento: clientes, veiculos e ordens de servico. */
+	public static final String FRONT_DESK = "hasAnyRole('OWNER', 'MANAGER', 'RECEPTIONIST', 'MECHANIC')";
 
-	/** Qualquer pessoa da equipe, incluindo mecanicos, que precisam consultar dados. */
+	/** Qualquer pessoa da equipe da oficina. */
 	public static final String ANY_STAFF = "hasAnyRole('OWNER', 'MANAGER', 'RECEPTIONIST', 'MECHANIC')";
 
 	/**

@@ -161,6 +161,32 @@ class EmployeeAccessOnboardingTest {
 						.header("Authorization", "Bearer " + mechanicToken))
 				.andExpect(status().isOk());
 
+		// Mecanico tambem pode cadastrar cliente, moto e abrir OS
+		String createdCustomerJson = mockMvc.perform(post("/api/v1/customers")
+						.header("Authorization", "Bearer " + mechanicToken)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "type": "INDIVIDUAL", "name": "Cliente do Mecanico", "phone": "11999990000" }
+								"""))
+				.andExpect(status().isCreated())
+				.andReturn().getResponse().getContentAsString();
+
+		String customerId = JsonPath.read(createdCustomerJson, "$.id");
+		mockMvc.perform(post("/api/v1/vehicles")
+						.header("Authorization", "Bearer " + mechanicToken)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{
+								  "customerId": "%s",
+								  "plate": "MEC1A23",
+								  "brand": "Honda",
+								  "model": "CG 160 Titan",
+								  "manufactureYear": 2024,
+								  "modelYear": 2024
+								}
+								""".formatted(customerId)))
+				.andExpect(status().isCreated());
+
 		// Mas rota de financeiro continua bloqueada para MECHANIC
 		mockMvc.perform(get("/api/v1/finance/periods")
 						.header("Authorization", "Bearer " + mechanicToken))
